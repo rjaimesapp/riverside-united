@@ -9,6 +9,8 @@ const LIVE = `https://raw.githubusercontent.com/${OWNER}/riverside-united/main/v
 const NEW_KEY = `https://github.com/settings/personal-access-tokens/new?name=Riverside+United+site&target_name=${OWNER}&expires_in=365&contents=write`;
 
 const PAGES = { index: 'Home', players: 'Players', matches: 'Matches', payments: 'Payments', rules: 'Rules', team: 'Team' };
+// Each role's focus, and the team field that holds its list of jobs.
+const ROLES = { Captain: ['Team management', 'captainJobs'], Coach: ['Football and strategy', 'coachJobs'] };
 const page = document.body.dataset.page;
 const main = document.querySelector('main');
 const dialog = document.querySelector('dialog');
@@ -78,7 +80,7 @@ async function openWith(pin) {
     notice = undefined;
   } catch {
     localStorage.removeItem('riverside-pin');
-    notice = 'That PIN isn’t right. Ask the manager for the current one.';
+    notice = 'That PIN isn’t right. Ask the captain for the current one.';
   }
 }
 
@@ -110,7 +112,7 @@ const shirt = number => html`<svg class="shirt" viewBox="0 0 48 44" aria-hidden=
 // Photos are named by player id (not name, the files are public) inside a folder named after the season. If there is no photo, the shirt shows instead.
 const picture = p => html`${data.team.season && html`<img class="photo" src="photos/${encodeURIComponent(data.team.season)}/${p.id}.jpg" alt="" loading="lazy">`}${shirt(p.number)}`;
 
-const about = p => [p.name && p.number != null && `No. ${p.number}`, p.position].filter(Boolean).join(', ');
+const about = p => [p.role, p.name && p.number != null && `No. ${p.number}`, p.position].filter(Boolean).join(', ');
 
 const button = (label, form, extra = {}) => key()
   ? html`<button data-form="${form}" data-id="${extra.id}" data-player="${extra.player}" class="${extra.id ? 'quiet' : ''}"${extra.about ? html` aria-label="${label} ${extra.about}"` : ''}>${label}</button>`
@@ -199,7 +201,7 @@ const VIEWS = {
             <div><strong>${who(p)}</strong>${p.paid ? html`<p>${money(p.paid)} paid so far</p>` : ''}</div>${p.hold ? html`<span>On hold</span>` : html`<span class="owes">${money(p.owes)}</span>`}
             ${button('Add payment', 'payments', { player: p.id, about: `from ${p.name}` })}</li>`)}</ul>` : html`<p>${data.team.fee == null ? 'The season fee hasn’t been set yet.' : 'Everyone has paid.'}</p>`}
           ${data.team.newKits && html`<p class="lead"><strong>New kits:</strong> ${data.team.newKits}</p>`}</section>
-        <section><h2>Paid by the manager</h2><ul class="rows">
+        <section><h2>Paid by the captain</h2><ul class="rows">
           ${newestFirst(data.expenses).map(x => html`<li><div><strong>${x.what}</strong>${key() && html`<p>${money(x.amount)}, ${day(x.date, true)}</p>`}</div><span class="paid">Paid</span>
             ${button('Edit', 'expenses', { id: x.id, about: x.what })}</li>`)}
           ${data.team.bond && html`<li><div><strong>Deposit</strong>${key() && html`<p>${money(data.team.bond)}, refundable, so not counted in the team fund</p>`}</div><span class="paid">Paid</span></li>`}</ul></section>
@@ -220,6 +222,13 @@ const VIEWS = {
     const rows = [['Season', t.season], ['Home field', t.field], ['League', link || t.league], ['Contact', t.contact], ['How to pay', t.howToPay], ['Kit', t.kit], ['New kits', t.newKits], ['Notes', t.notes]];
     return html`${band('Team info', 'Where we play, what we wear and how to reach us', button('Edit team info', 'team'))}
       <div class="wrap"><dl class="info">${rows.filter(([, v]) => v || key()).map(([k, v]) => html`<div><dt>${k}</dt><dd>${v || 'Not added yet'}</dd></div>`)}</dl>
+      <section><h2>Where we play</h2><p>Chenguang Soccer Field (晨光足球場). <a href="https://maps.app.goo.gl/uWZE4oY6FXR7dh3i7" target="_blank" rel="noopener">Open in Google Maps</a></p>
+        <iframe class="map" title="Map of Chenguang Soccer Field" loading="lazy" allowfullscreen src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3600!2d121.4910372!3d25.0208822!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3442a83534345729%3A0x68cf9d655c6ff082!2sChenguang%20Soccer%20Field!5e0!3m2!1sen!2stw"></iframe></section>
+      <div class="columns">${Object.entries(ROLES).map(([role, [focus, field]]) => {
+        const p = data.players.find(x => x.role === role && !x.past);
+        return t[field] && html`<section><h2>${role}</h2>${p && html`<div class="player">${picture(p)}<div><strong>${who(p)}</strong><p>${focus}</p></div></div>`}
+          <ul class="jobs">${t[field].split('\n').filter(Boolean).map(job => html`<li>${job}</li>`)}</ul></section>`;
+      })}</div>
       <img class="kit" src="images/kit.jpg" alt="The team’s two kits: white fading to black, and green with black sleeves"></div>`;
   },
 };
@@ -232,8 +241,8 @@ function render() {
   document.querySelector('header').innerHTML = html`<div class="wrap"><a class="brand" href="index.html"><img src="images/crest.png" alt="">Riverside United</a>
     <nav aria-label="Main">${Object.entries(PAGES).map(([p, label]) => html`<a href="${p}.html"${p === page ? html` aria-current="page"` : ''}>${label}</a>`)}</nav></div>`;
   document.querySelector('footer').innerHTML = html`<div class="wrap">${key()
-    ? html`<p>Signed in as manager, so you see names. Visitors see kit numbers only, and your changes reach them within about 5 minutes.</p><button class="quiet" data-sign-out>Sign out</button>`
-    : html`<button class="quiet" data-sign-in>Manager sign in</button>`}</div>`;
+    ? html`<p>Signed in as captain, so you see names. Visitors see kit numbers only, and your changes reach them within about 5 minutes.</p><button class="quiet" data-sign-out>Sign out</button>`
+    : html`<button class="quiet" data-sign-in>Captain sign in</button>`}</div>`;
   main.innerHTML = !data && locked ? pinScreen() : html`${notice && html`<p class="notice" role="alert">${notice}</p>`}${data && VIEWS[page]()}`;
 }
 
@@ -244,6 +253,7 @@ const FORMS = {
     { name: 'name', label: 'Name', required: true },
     { name: 'number', label: 'Shirt number', type: 'number', min: 0, max: 99 },
     { name: 'position', label: 'Position', options: ['', 'Goalkeeper', 'Defender', 'Defender / Midfielder', 'Defender / Forward', 'Midfielder', 'Midfielder / Forward', 'Forward'].map(x => [x, x]) },
+    { name: 'role', label: 'Role', options: ['', ...Object.keys(ROLES)].map(x => [x, x]) },
     { name: 'past', label: 'Status', options: [['', 'Current player'], ['yes', 'Past player (keeps their number)']] },
     { name: 'hold', label: 'Season fee', options: [['', 'Due as normal'], ['yes', 'On hold']] },
   ] },
@@ -279,6 +289,8 @@ const FORMS = {
     { name: 'leagueUrl', label: 'League website', type: 'url' },
     { name: 'contact', label: 'Contact (everyone with the PIN sees this)' },
     { name: 'howToPay', label: 'How to pay (everyone with the PIN sees this)', type: 'textarea' },
+    { name: 'captainJobs', label: 'Captain’s jobs (one per line)', type: 'textarea' },
+    { name: 'coachJobs', label: 'Coach’s jobs (one per line)', type: 'textarea' },
     { name: 'kit', label: 'Kit', type: 'textarea' },
     { name: 'newKits', label: 'Ordering new kits', type: 'textarea' },
     { name: 'bond', label: 'Refundable bond held by the league', type: 'number', min: 0 },
@@ -362,8 +374,8 @@ async function openForm({ form: kind, id, player }) {
 }
 
 function openSignIn() {
-  showDialog('Manager sign in', html`<p>Paste your access key. This device stays signed in until you sign out.</p>
-    <input class="hidden" name="username" autocomplete="username" value="Riverside United manager" tabindex="-1" aria-hidden="true" readonly>
+  showDialog('Captain sign in', html`<p>Paste your access key. This device stays signed in until you sign out.</p>
+    <input class="hidden" name="username" autocomplete="username" value="Riverside United captain" tabindex="-1" aria-hidden="true" readonly>
     <label>Access key<input name="key" type="password" autocomplete="current-password" required></label>
     <details><summary>I don’t have a key</summary><ol>
       <li><a href="${NEW_KEY}" target="_blank" rel="noopener">Create one on GitHub</a>.</li>
