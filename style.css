@@ -120,6 +120,7 @@ td p, .rows p, .squad p, .player p { color: var(--soft); font-size: 1rem; }
 .score b { display: block; font-size: 1.5rem; line-height: 1.2; color: var(--ink); }
 .scorers li { display: flex; justify-content: space-between; padding-block: 6px; border-top: 1px solid var(--line); }
 
+.pay { white-space: pre-line; font-size: 1.125rem; }
 .fund { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 12px 56px; }
 .fund dd { font-size: 1.75rem; font-weight: 700; }
 dt { font-weight: 600; color: var(--soft); }

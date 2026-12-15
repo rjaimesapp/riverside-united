@@ -216,6 +216,7 @@ const VIEWS = {
     return html`${band('Payments', data.team.fee == null ? 'The season fee hasn’t been set yet' : `Season fee: ${money(data.team.fee)} per player`,
         html`${button('Record payment', 'payments')} ${button('Add expense', 'expenses')} ${button('Set season fee', 'team')}`)}
       <div class="wrap">
+        ${data.team.howToPay && html`<section><h2>How to pay</h2><p class="pay">${data.team.howToPay}</p></section>`}
         <section><h2>Not paid yet</h2>
           ${unpaid.length ? html`<ul class="rows">${unpaid.map(p => html`<li>
             <div><strong>${who(p)}</strong>${p.paid ? html`<p>${money(p.paid)} paid so far</p>` : ''}</div>${p.hold ? html`<span>On hold</span>` : html`<span class="owes">${money(p.owes)}</span>`}
