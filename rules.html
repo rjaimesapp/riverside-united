@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; object-src 'none'; base-uri 'none'">
 <title>League rules · Riverside United</title>
 <link rel="icon" href="images/crest.png">
 <link rel="stylesheet" href="style.css">
@@ -18,8 +18,23 @@
 <template id="rules">
 <section id="consent"><h2>Player consent form</h2>
 <p class="must">ALL PLAYERS MUST SIGN</p>
-<p class="lead">Sign the <strong>Chinese copy</strong> and send it to the captain. The English below is only a translation, so signing it doesn’t count. The captain has to register everyone by Wednesday, December 16, 2026, at 10:00 pm.</p>
+<p class="lead">Read the form, then sign the <strong>Chinese copy</strong> here and send it to the captain. The English is only a translation. The captain has to register everyone by Wednesday, December 16, 2026, at 10:00 pm.</p>
 <!-- still to sign -->
+<form id="sign">
+<h3>Sign here</h3>
+<label>Your name<select name="player" required><option value="">Choose your name</option></select></label>
+<div><p id="pad-label"><strong>Your signature</strong></p>
+<canvas width="1200" height="560" aria-labelledby="pad-label"></canvas>
+<p>Sign with your finger or mouse. Only sign for yourself. If you can’t sign on screen, print the form below and sign it by hand.</p></div>
+<p class="error" role="alert"></p>
+<div class="buttons"><button>Make my signed form</button><button type="button" class="quiet" data-clear>Clear</button></div>
+<div class="done" hidden>
+<h3>Your signed form is ready</h3>
+<p>Check it, then send it to the captain. It isn’t sent until you do. If the buttons don’t work, press and hold the picture to save it, then send that.</p>
+<div class="buttons"><button type="button">Send to the captain</button><a class="open" href="images/consent-form.jpg">Download</a></div>
+<img alt="Your signed consent form">
+</div>
+</form>
 <div class="columns consent">
 <div><a class="open" href="images/consent-form.jpg" target="_blank" rel="noopener">Open the Chinese form to print or save</a>
 <a href="images/consent-form.jpg" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><img src="images/consent-form.jpg" alt=""></a></div>

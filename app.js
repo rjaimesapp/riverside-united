@@ -1,5 +1,6 @@
 import { total, isPlayed, upcoming, results, newestFirst, record, squad, who, matchProblem, numberProblem, playerInUse, forVisitors, US, leagueTeams, standings } from './stats.js';
 import { lock, unlock, toBase64, fromBase64 } from './lock.js';
+import { startSigning } from './sign.js';
 
 const OWNER = 'rjaimesapp';
 const API = `https://api.github.com/repos/${OWNER}/`;
@@ -238,7 +239,7 @@ const VIEWS = {
 
   // Text taken from the league's PDF. Each entry is a level (h for a heading, 0 to 3 for indent) and its pieces; em marks the PDF's colored words.
   'rules-zh': () => html`${band('競賽規程', '116年大臺北社會人足球聯賽')}<div class="wrap"><p class="lead"><a href="rules.html">English version</a></p>
-    <p class="must" lang="zh-Hant"><a href="images/consent-form.jpg" target="_blank" rel="noopener">球員參賽同意書</a>：所有球員都必須簽名</p>
+    <p class="must" lang="zh-Hant"><a href="rules.html">球員參賽同意書</a>：所有球員都必須簽名</p>
     <div class="zh" lang="zh-Hant">${data.rulesZh.map(([level, ...pieces]) => {
       const text = pieces.map(x => x.em ? html`<em>${x.em}</em>` : x);
       return level === 'h' ? html`<h2>${text}</h2>` : html`<p class="in${level}">${text}</p>`;
@@ -272,6 +273,8 @@ function render() {
     ? html`<p>Signed in as captain, so you also see past players’ names. Visitors don’t. Your changes reach them within about 5 minutes.</p><button class="quiet" data-sign-out>Sign out</button>`
     : html`<button class="quiet" data-sign-in>Captain sign in</button>`}</div>`;
   main.innerHTML = !data && locked ? pinScreen() : html`${notice && html`<p class="notice" role="alert">${notice}</p>`}${data && VIEWS[page]()}`;
+  const signForm = main.querySelector('#sign');
+  if (signForm) startSigning(signForm, squad(data).filter(p => !p.past));
 }
 
 // ---------- Forms ----------
@@ -451,6 +454,7 @@ document.addEventListener('click', async e => {
 });
 
 main.addEventListener('submit', async e => {
+  if (!e.target.matches('.pin')) return;
   e.preventDefault();
   e.target.querySelector('button').disabled = true;
   await openWith(e.target.elements.pin.value.trim());

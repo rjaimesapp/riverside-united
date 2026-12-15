@@ -145,6 +145,13 @@ html { scroll-padding-top: 16px; }
 .consent li { margin-bottom: 10px; }
 .must ~ .lead { margin-top: 8px; }
 .player button { display: block; min-height: 40px; margin-top: 4px; padding-block: 4px; }
+#sign { display: grid; gap: 16px; max-width: 640px; margin-top: 24px; padding: 20px; border: 2px solid var(--link); border-radius: 10px; }
+#sign h3 { margin: 0; font-size: 1.375rem; font-weight: 700; }
+#sign canvas { display: block; width: 100%; margin-block: 4px 6px; border: 1px solid light-dark(#7b8e9c, #5f788d); border-radius: 6px; background: #fff; touch-action: none; cursor: crosshair; }
+.buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+.done { display: grid; gap: 14px; padding-top: 20px; border-top: 1px solid var(--line); }
+.done img { display: block; width: 100%; border: 1px solid var(--line); border-radius: 6px; }
+[hidden] { display: none !important; }
 .open { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 18px; border-radius: 6px; background: var(--action); color: var(--on-action); font-weight: 600; text-decoration: none; }
 .open:hover { opacity: .88; }
 .zh { max-width: 46em; margin-top: 12px; line-height: 1.75; }
