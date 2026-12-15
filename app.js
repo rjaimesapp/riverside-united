@@ -133,8 +133,6 @@ const matchRow = m => html`<li>
     : m.date < today() ? html`<p class="owes">Score needed</p>` : ''}
   ${button('Edit', 'matches', { id: m.id, about: `match against ${m.opponent}` })}</li>`;
 
-const owesCell = p => p.owes == null ? 'No fee set' : p.owes ? html`<span class="owes">${money(p.owes)}</span>` : html`<span class="paid">Paid</span>`;
-
 // ---------- Pages ----------
 
 const VIEWS = {
@@ -163,9 +161,8 @@ const VIEWS = {
           </section>
           <section><h2>Season fees</h2>
             ${data.team.fee == null ? html`<p>The season fee hasn’t been set yet.</p>`
-              : html`<p>${players.length - owing.length} of ${count(players.length, 'player')} paid in full.${owing.length ? ` ${money(total(owing.map(p => ({ amount: p.owes }))))} still to come.` : ''}</p>
-                <progress max="${players.length}" value="${players.length - owing.length}" aria-label="Players paid in full"></progress>
-                <p><a href="payments.html">See who owes what</a></p>`}
+              : html`<p>${owing.length ? `${count(owing.length, 'player')} ${owing.length === 1 ? 'hasn’t' : 'haven’t'} paid yet.` : 'Everyone has paid.'}</p>
+                <p><a href="payments.html">See who hasn’t paid</a></p>`}
           </section>
         </div>
         <section><h2>The squad</h2><ul class="squad">${players.map(p => html`<li>${picture(p)}<strong>${who(p)}</strong><p>${about(p)}</p></li>`)}</ul></section>
@@ -193,26 +190,24 @@ const VIEWS = {
   },
 
   payments() {
-    const players = squad(data).filter(p => !p.past), got = total(data.payments), spent = total(data.expenses);
+    const owing = squad(data).filter(p => !p.past && p.owes), got = total(data.payments), spent = total(data.expenses);
     return html`${band('Payments', data.team.fee == null ? 'The season fee hasn’t been set yet' : `Season fee: ${money(data.team.fee)} per player`,
         html`${button('Record payment', 'payments')} ${button('Add expense', 'expenses')} ${button('Set season fee', 'team')}`)}
       <div class="wrap">
-        <section><h2>Season fees</h2>
-          <table><thead><tr><th>Player</th><th class="num">Paid</th><th class="num">Owes</th>${key() && html`<th></th>`}</tr></thead>
-          <tbody>${players.map(p => html`<tr><td><strong>${who(p)}</strong></td><td class="num">${money(p.paid)}</td><td class="num">${owesCell(p)}</td>
-            ${key() && html`<td class="num">${p.owes !== 0 && button('Add payment', 'payments', { player: p.id, about: `from ${p.name}` })}</td>`}</tr>`)}</tbody></table>
+        <section><h2>Not paid yet</h2>
+          ${owing.length ? html`<ul class="rows">${owing.map(p => html`<li>
+            <div><strong>${who(p)}</strong>${p.paid ? html`<p>${money(p.paid)} paid so far</p>` : ''}</div><span class="owes">${money(p.owes)}</span>
+            ${button('Add payment', 'payments', { player: p.id, about: `from ${p.name}` })}</li>`)}</ul>` : html`<p>${data.team.fee == null ? 'The season fee hasn’t been set yet.' : 'Everyone has paid.'}</p>`}
           ${data.team.newKits && html`<p class="lead"><strong>New kits:</strong> ${data.team.newKits}</p>`}</section>
-        <section><h2>Team fund</h2>
-          <dl class="fund"><div><dt>Collected</dt><dd>${money(got)}</dd></div><div><dt>Spent</dt><dd>${money(spent)}</dd></div><div><dt>Left</dt><dd>${money(total([{ amount: got }, { amount: -spent }]))}</dd></div></dl>
-          ${data.team.bond && html`<p class="lead">The league also holds our refundable bond of ${money(data.team.bond)}. It isn’t counted above.</p>`}</section>
-        <div class="columns">
-          <section><h2>Payments received</h2>${data.payments.length ? html`<ul class="rows">${newestFirst(data.payments).map(x => html`<li>
+        <section><h2>Paid by the manager</h2><ul class="rows">
+          ${newestFirst(data.expenses).map(x => html`<li><div><strong>${x.what}</strong>${key() && html`<p>${money(x.amount)}, ${day(x.date, true)}</p>`}</div><span class="paid">Paid</span>
+            ${button('Edit', 'expenses', { id: x.id, about: x.what })}</li>`)}
+          ${data.team.bond && html`<li><div><strong>Deposit</strong>${key() && html`<p>${money(data.team.bond)}, refundable, so not counted in the team fund</p>`}</div><span class="paid">Paid</span></li>`}</ul></section>
+        ${key() && html`<section><h2>Team fund</h2><p>This and the payments below show only when you’re signed in.</p>
+          <dl class="fund"><div><dt>Collected</dt><dd>${money(got)}</dd></div><div><dt>Spent</dt><dd>${money(spent)}</dd></div><div><dt>Left</dt><dd>${money(total([{ amount: got }, { amount: -spent }]))}</dd></div></dl></section>
+        <section><h2>Payments received</h2>${data.payments.length ? html`<ul class="rows">${newestFirst(data.payments).map(x => html`<li>
             <div><strong>${playerName(x.player)}</strong><p>${[day(x.date, true), x.for, x.note].filter(Boolean).join(', ')}</p></div><b>${money(x.amount)}</b>
-            ${button('Edit', 'payments', { id: x.id, about: `payment from ${playerName(x.player)}` })}</li>`)}</ul>` : html`<p>None yet.</p>`}</section>
-          <section><h2>Expenses</h2>${data.expenses.length ? html`<ul class="rows">${newestFirst(data.expenses).map(x => html`<li>
-            <div><strong>${x.what}</strong><p>${day(x.date, true)}</p></div><b>${money(x.amount)}</b>
-            ${button('Edit', 'expenses', { id: x.id, about: x.what })}</li>`)}</ul>` : html`<p>None yet.</p>`}</section>
-        </div>
+            ${button('Edit', 'payments', { id: x.id, about: `payment from ${playerName(x.player)}` })}</li>`)}</ul>` : html`<p>None yet.</p>`}</section>`}
       </div>`;
   },
 
