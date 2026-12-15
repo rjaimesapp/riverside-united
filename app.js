@@ -1,6 +1,6 @@
-import { total, isPlayed, upcoming, results, newestFirst, record, squad, who, matchProblem, numberProblem, openNumbers, playerInUse, forVisitors, US, leagueTeams, standings } from './stats.js?v=535278d7';
-import { lock, unlock, toBase64, fromBase64 } from './lock.js?v=535278d7';
-import { startSigning } from './sign.js?v=535278d7';
+import { total, isPlayed, upcoming, results, newestFirst, record, squad, who, matchProblem, numberProblem, openNumbers, playerInUse, forVisitors, US, leagueTeams, standings } from './stats.js?v=f19534b5';
+import { lock, unlock, toBase64, fromBase64 } from './lock.js?v=f19534b5';
+import { startSigning } from './sign.js?v=f19534b5';
 
 const OWNER = 'rjaimesapp';
 const API = `https://api.github.com/repos/${OWNER}/`;
@@ -335,7 +335,7 @@ const FORMS = {
   } },
   payments: { one: 'payment', fields: () => [
     { name: 'player', label: 'Player', required: true, options: [['', ''], ...squad(data).sort((a, b) => !!a.past - !!b.past).map(p => [p.id, who(p) + (p.past ? ' (past player)' : '')])] },
-    { name: 'for', label: 'For', options: [['', 'Season fee'], ['White kit', 'White kit'], ['Green kit', 'Green kit']] },
+    { name: 'for', label: 'For', options: [['', 'Season fee'], ['White kit', 'White kit'], ['Green kit', 'Green kit'], ['Both kits', 'Both kits']] },
     { name: 'amount', label: 'Amount', type: 'number', min: 0.01, step: 0.01, required: true },
     { name: 'date', label: 'Date', type: 'date', required: true },
     { name: 'note', label: 'Note (only you see this)' },
