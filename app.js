@@ -114,6 +114,8 @@ const picture = p => html`${data.team.season && html`<img class="photo" src="pho
 
 const about = p => [p.role, p.name && p.number != null && `No. ${p.number}`, p.position].filter(Boolean).join(', ');
 
+const kits = html`<img class="kit" src="images/kit.jpg" alt="The team’s two kits: white fading to black, and green with black sleeves">`;
+
 const button = (label, form, extra = {}) => key()
   ? html`<button data-form="${form}" data-id="${extra.id}" data-player="${extra.player}" class="${extra.id ? 'quiet' : ''}"${extra.about ? html` aria-label="${label} ${extra.about}"` : ''}>${label}</button>`
   : '';
@@ -200,7 +202,7 @@ const VIEWS = {
           ${unpaid.length ? html`<ul class="rows">${unpaid.map(p => html`<li>
             <div><strong>${who(p)}</strong>${p.paid ? html`<p>${money(p.paid)} paid so far</p>` : ''}</div>${p.hold ? html`<span>On hold</span>` : html`<span class="owes">${money(p.owes)}</span>`}
             ${button('Add payment', 'payments', { player: p.id, about: `from ${p.name}` })}</li>`)}</ul>` : html`<p>${data.team.fee == null ? 'The season fee hasn’t been set yet.' : 'Everyone has paid.'}</p>`}
-          ${data.team.newKits && html`<p class="lead"><strong>New kits:</strong> ${data.team.newKits}</p>`}</section>
+          ${data.team.newKits && html`<p class="lead"><strong>New kits:</strong> ${data.team.newKits}</p>${kits}`}</section>
         <section><h2>Payments made</h2>${data.payments.length ? html`<ul class="rows">${newestFirst(data.payments).map(x => html`<li>
             <div><strong>${x.name ?? playerName(x.player)}</strong><p>${[day(x.date, true), x.for, x.note].filter(Boolean).join(', ')}</p></div><b>${money(x.amount)}</b>
             ${button('Edit', 'payments', { id: x.id, about: `payment from ${playerName(x.player)}` })}</li>`)}</ul>` : html`<p>None yet.</p>`}</section>
@@ -229,7 +231,7 @@ const VIEWS = {
         return t[field] && html`<section><h2>${role}</h2>${p && html`<div class="player">${picture(p)}<div><strong>${who(p)}</strong><p>${focus}</p></div></div>`}
           <ul class="jobs">${t[field].split('\n').filter(Boolean).map(job => html`<li>${job}</li>`)}</ul></section>`;
       })}</div>
-      <img class="kit" src="images/kit.jpg" alt="The team’s two kits: white fading to black, and green with black sleeves"></div>`;
+      ${kits}</div>`;
   },
 };
 
