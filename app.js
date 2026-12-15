@@ -107,8 +107,8 @@ const playerName = id => who(data.players.find(p => p.id === id));
 
 const shirt = number => html`<svg class="shirt" viewBox="0 0 48 44" aria-hidden="true"><path class="sleeve" d="M14 4 3 12l4 10 6-3zM34 4l11 8-4 10-6-3z"/><path class="front" d="M14 4l5-2q5 6 10 0l5 2 2 12v26H12V16z"/><text x="24" y="29">${number}</text></svg>`;
 
-// Photos are named by kit number inside a folder named after the season. If there is no photo, the shirt shows instead.
-const picture = p => html`${p.number != null && data.team.season && html`<img class="photo" src="photos/${encodeURIComponent(data.team.season)}/${p.number}.jpg" alt="" loading="lazy">`}${shirt(p.number)}`;
+// Photos are named by player id (not name, the files are public) inside a folder named after the season. If there is no photo, the shirt shows instead.
+const picture = p => html`${data.team.season && html`<img class="photo" src="photos/${encodeURIComponent(data.team.season)}/${p.id}.jpg" alt="" loading="lazy">`}${shirt(p.number)}`;
 
 const about = p => [p.name && p.number != null && `No. ${p.number}`, p.position].filter(Boolean).join(', ');
 
