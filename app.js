@@ -110,9 +110,12 @@ const playerName = id => who(data.players.find(p => p.id === id));
 const shirt = number => html`<svg class="shirt" viewBox="0 0 48 44" aria-hidden="true"><path class="sleeve" d="M14 4 3 12l4 10 6-3zM34 4l11 8-4 10-6-3z"/><path class="front" d="M14 4l5-2q5 6 10 0l5 2 2 12v26H12V16z"/><text x="24" y="29">${number}</text></svg>`;
 
 // Photos are named by player id (not name, the files are public) inside a folder named after the season. If there is no photo, the shirt shows instead.
-const picture = p => html`${data.team.season && html`<img class="photo" src="photos/${encodeURIComponent(data.team.season)}/${p.id}.jpg" alt="" loading="lazy">`}${shirt(p.number)}`;
+const picture = p => html`${data.team.season && html`<img class="photo" src="player-photos/${encodeURIComponent(data.team.season)}/${p.id}.jpg" alt="" loading="lazy">`}${shirt(p.number)}`;
 
 const about = p => [p.role, p.preferred && p.name, p.name && p.number != null && `No. ${p.number}`, p.position].filter(Boolean).join(', ');
+
+// A signature is stored as the season it was for, so everyone has to sign again when the season changes.
+const hasSigned = p => p.signed === data.team.season;
 
 const kits = html`<img class="kit" src="images/kit.jpg" alt="The team’s two kits: white fading to black, and green with black sleeves">`;
 
@@ -179,7 +182,8 @@ const VIEWS = {
     const past = squad(data).filter(p => p.past).sort((a, b) => (a.number ?? 100) - (b.number ?? 100));
     return html`${band('Players', `${count(players.length, 'player')} in the squad`, button('Add player', 'players'))}
       <div class="wrap"><table><thead><tr><th>Player</th><th class="num">Goals</th><th class="num">Assists</th>${key() && html`<th></th>`}</tr></thead>
-      <tbody>${players.map(p => html`<tr><td><div class="player">${picture(p)}<div><strong>${who(p)}</strong><p>${about(p)}</p></div></div></td>
+      <tbody>${players.map(p => html`<tr><td><div class="player">${picture(p)}<div><strong>${who(p)}</strong><p>${about(p)}</p>
+          ${hasSigned(p) ? html`<span class="paid">Form signed</span>` : html`<span class="owes">Form not signed</span> ${key() && html`<button data-signed="${p.id}" aria-label="Mark form signed for ${who(p)}">Mark signed</button>`}`}</div></div></td>
         <td class="num">${p.goals}</td><td class="num">${p.assists}</td>${key() && html`<td class="num">${button('Edit', 'players', { id: p.id, about: p.name })}</td>`}</tr>`)}</tbody></table>
       ${past.length ? html`<section><h2>Past players</h2><p>Kit numbers are never reused, so these stay taken.</p>
         ${!key() ? html`<p class="taken">${[...new Set(past.map(p => p.number))].filter(n => n != null).join(', ')}</p>` : html`<ul class="past">${past.map(p => html`<li><b>${p.number ?? '–'}</b><span>${p.name}</span>${button('Edit', 'players', { id: p.id, about: p.name })}</li>`)}</ul>`}</section>` : ''}</div>`;
@@ -225,7 +229,12 @@ const VIEWS = {
   },
 
   // The rules text lives in rules.html.
-  rules: () => html`${band('League rules', '2027 Greater Taipei Adult Football League')}<div class="wrap">${new Safe(document.querySelector('#rules').innerHTML)}</div>`,
+  rules() {
+    const names = squad(data).filter(p => !p.past && !hasSigned(p)).map(who);
+    const signing = names.length ? html`<p class="lead"><strong>Still to sign (${names.length}):</strong> ${names.join(', ')}</p>` : html`<p class="lead paid">Everyone has signed.</p>`;
+    const text = document.querySelector('#rules').innerHTML.replace('<!-- still to sign -->', () => signing);
+    return html`${band('League rules', '2027 Greater Taipei Adult Football League')}<div class="wrap">${new Safe(text)}</div>`;
+  },
 
   // Text taken from the league's PDF. Each entry is a level (h for a heading, 0 to 3 for indent) and its pieces; em marks the PDF's colored words.
   'rules-zh': () => html`${band('競賽規程', '116年大臺北社會人足球聯賽')}<div class="wrap"><p class="lead"><a href="rules.html">English version</a></p>
@@ -275,6 +284,7 @@ const FORMS = {
     { name: 'position', label: 'Position', options: ['', 'Goalkeeper', 'Defender', 'Defender / Midfielder', 'Defender / Forward', 'Midfielder', 'Midfielder / Forward', 'Forward'].map(x => [x, x]) },
     { name: 'role', label: 'Role', options: ['', ...Object.keys(ROLES)].map(x => [x, x]) },
     { name: 'past', label: 'Status', options: [['', 'Current player'], ['yes', 'Past player (keeps their number)']] },
+    { name: 'signed', label: 'Consent form', options: [['', 'Not signed'], [data.team.season, 'Signed']] },
     { name: 'hold', label: 'Season fee', options: [['', 'Due as normal'], ['yes', 'On hold']] },
   ] },
   matches: { one: 'match', problem: matchProblem, fields: () => [
@@ -311,7 +321,7 @@ const FORMS = {
   ] },
   team: { one: 'team info', fields: () => [
     { name: 'pin', label: 'Visitor PIN (changing it makes everyone enter the new one)', required: true },
-    { name: 'season', label: 'Season (also the name of its photo folder)' },
+    { name: 'season', label: 'Season (also the name of its photo folder)', required: true },
     { name: 'fee', label: 'Season fee per player', type: 'number', min: 0, step: 0.01 },
     { name: 'currency', label: 'Currency symbol', required: true },
     { name: 'field', label: 'Home field' },
@@ -425,9 +435,17 @@ document.addEventListener('click', async e => {
   if ('close' in b.dataset) dialog.close();
   if ('signIn' in b.dataset) openSignIn();
   if ('signOut' in b.dataset) { localStorage.removeItem('riverside-key'); location.reload(); }
-  if (b.dataset.form) {
+  if (b.dataset.form || b.dataset.signed) {
     b.disabled = true;
-    try { await openForm(b.dataset); } catch (err) { notice = err.message; render(); scrollTo(0, 0); }
+    try {
+      if (b.dataset.form) await openForm(b.dataset);
+      else {
+        await loadForEditing();
+        await save('Mark consent form signed', next => { next.players.find(p => p.id === b.dataset.signed).signed = next.team.season; });
+        notice = undefined;
+        render();
+      }
+    } catch (err) { notice = err.message; render(); scrollTo(0, 0); }
     b.disabled = false;
   }
 });

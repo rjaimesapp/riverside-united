@@ -137,13 +137,14 @@ html { scroll-padding-top: 16px; }
 .league th:last-child, .league td:last-child { padding-right: 12px; }
 .league + .lead { margin-top: 12px; }
 .must { font-size: 1.375rem; font-weight: 700; color: var(--owes); }
-.must + .lead { margin-top: 8px; }
 .consent { margin-top: 20px; row-gap: 28px; }
 .consent img { display: block; width: 100%; margin-top: 14px; border: 1px solid var(--line); border-radius: 6px; }
 .consent h3 { margin-top: 0; }
 .consent ol { padding-left: 22px; margin-block: 14px; }
 .consent ul { margin-top: 8px; }
 .consent li { margin-bottom: 10px; }
+.must ~ .lead { margin-top: 8px; }
+.player button { display: block; min-height: 40px; margin-top: 4px; padding-block: 4px; }
 .open { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 18px; border-radius: 6px; background: var(--action); color: var(--on-action); font-weight: 600; text-decoration: none; }
 .open:hover { opacity: .88; }
 .zh { max-width: 46em; margin-top: 12px; line-height: 1.75; }
@@ -175,6 +176,9 @@ summary { cursor: pointer; color: var(--link); min-height: 28px; }
 .hidden { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; opacity: 0; pointer-events: none; }
 
 @media (max-width: 640px) {
+  th, td { padding-right: 7px; }
+  .player { gap: 10px; }
+  td button { padding-inline: 8px; }
   .league { font-size: 15px; }
   .league th, .league td { padding-right: 8px; }
   .league th:first-child, .league td:first-child { width: 3.6em; padding-left: 8px; }
