@@ -1,4 +1,4 @@
-import { total, isPlayed, upcoming, results, newestFirst, record, squad, who, matchProblem, numberProblem, playerInUse, forVisitors } from './stats.js';
+import { total, isPlayed, upcoming, results, newestFirst, record, squad, who, matchProblem, numberProblem, playerInUse, forVisitors, US, leagueTeams, standings } from './stats.js';
 import { lock, unlock, toBase64, fromBase64 } from './lock.js';
 
 const OWNER = 'rjaimesapp';
@@ -131,6 +131,7 @@ const details = m => [day(m.date), m.time, m.venue, m.location].filter(Boolean).
 
 const matchRow = m => html`<li>
   <div><strong>${m.opponent}</strong><p>${details(m)}</p>
+  ${key() && isPlayed(m) && !leagueTeams(data.team).includes(m.opponent) && html`<p class="owes">Not counted in the league table, because the opponent isn’t on the team list.</p>`}
   ${tally(m, 'g') && html`<p>Goals: ${tally(m, 'g')}</p>`}${tally(m, 'a') && html`<p>Assists: ${tally(m, 'a')}</p>`}</div>
   ${isPlayed(m)
     ? html`<p class="score"><b>${m.us}–${m.them}</b> ${m.us > m.them ? 'Won' : m.us < m.them ? 'Lost' : 'Drew'}</p>`
@@ -186,10 +187,18 @@ const VIEWS = {
 
   matches() {
     const r = record(data.matches), next = upcoming(data.matches), past = results(data.matches);
-    return html`${band('Matches', r.played ? `Played ${r.played}: won ${r.won}, drew ${r.drawn}, lost ${r.lost}` : 'No results yet', button('Add match', 'matches'))}
+    const table = standings(data), started = table.some(t => t.played);
+    return html`${band('Matches', r.played ? `Played ${r.played}: won ${r.won}, drew ${r.drawn}, lost ${r.lost}` : 'No results yet', html`${button('Add match', 'matches')} ${button('Add other teams’ result', 'others')}`)}
       <div class="wrap">
+        <section><h2>League table</h2>
+          <table class="league"><thead><tr><th>Place</th><th>Team</th><th class="num">Played</th><th class="num">Goal diff.</th><th class="num">Points</th></tr></thead>
+          <tbody>${table.map(t => html`<tr class="${t.name === US ? 'us' : ''}"><td>${started ? t.place : '–'}</td><td>${t.name}</td><td class="num">${t.played}</td><td class="num">${t.diff}</td><td class="num"><b>${t.points}</b></td></tr>`)}</tbody></table>
+          <p class="lead">Calculated from the results on this page. A win is 3 points and a draw is 1.</p></section>
         <section><h2>Coming up</h2>${next.length ? html`<ul class="rows">${next.map(matchRow)}</ul>` : html`<p>Nothing scheduled.</p>`}</section>
         <section><h2>Results</h2>${past.length ? html`<ul class="rows">${past.map(matchRow)}</ul>` : html`<p>Scores, scorers and assists show here after the first match.</p>`}</section>
+        ${data.others.length ? html`<section><h2>Other teams’ results</h2><ul class="rows">${newestFirst(data.others).map(g => html`<li>
+          <div><strong>${g.home} ${g.us}–${g.them} ${g.away}</strong><p>${day(g.date)}</p></div>
+          ${button('Edit', 'others', { id: g.id, about: `${g.home} against ${g.away}` })}</li>`)}</ul></section>` : ''}
       </div>`;
   },
 
@@ -216,7 +225,15 @@ const VIEWS = {
   },
 
   // The rules text lives in rules.html.
-  rules: () => html`${band('League rules', '2027 Greater Taipei Adult Football League')}<div class="wrap">${new Safe(document.querySelector('#rules').innerHTML)}</div>`,
+  rules: () => html`${band('League rules', '2027 Greater Taipei Adult Football League')}<div class="wrap">
+    <p class="lead"><a href="rules-zh.html" lang="zh-Hant">中文版（競賽規程原文）</a></p>${new Safe(document.querySelector('#rules').innerHTML)}</div>`,
+
+  // Text taken from the league's PDF. Each entry is a level (h for a heading, 0 to 3 for indent) and its pieces; em marks the PDF's colored words.
+  'rules-zh': () => html`${band('競賽規程', '116年大臺北社會人足球聯賽')}<div class="wrap"><p class="lead"><a href="rules.html">English version</a></p>
+    <div class="zh" lang="zh-Hant">${data.rulesZh.map(([level, ...pieces]) => {
+      const text = pieces.map(x => x.em ? html`<em>${x.em}</em>` : x);
+      return level === 'h' ? html`<h2>${text}</h2>` : html`<p class="in${level}">${text}</p>`;
+    })}</div></div>`,
 
   team() {
     const t = data.team;
@@ -241,7 +258,7 @@ const pinScreen = () => html`<form class="pin"><img src="images/crest.png" alt="
 
 function render() {
   document.querySelector('header').innerHTML = html`<div class="wrap"><a class="brand" href="index.html"><img src="images/crest.png" alt="">Riverside United</a>
-    <nav aria-label="Main">${Object.entries(PAGES).map(([p, label]) => html`<a href="${p}.html"${p === page ? html` aria-current="page"` : ''}>${label}</a>`)}</nav></div>`;
+    <nav aria-label="Main">${Object.entries(PAGES).map(([p, label]) => html`<a href="${p}.html"${page.startsWith(p) ? html` aria-current="page"` : ''}>${label}</a>`)}</nav></div>`;
   document.querySelector('footer').innerHTML = html`<div class="wrap">${key()
     ? html`<p>Signed in as captain, so you see names. Visitors see names only under Payments made, and your changes reach them within about 5 minutes.</p><button class="quiet" data-sign-out>Sign out</button>`
     : html`<button class="quiet" data-sign-in>Captain sign in</button>`}</div>`;
@@ -260,7 +277,7 @@ const FORMS = {
     { name: 'hold', label: 'Season fee', options: [['', 'Due as normal'], ['yes', 'On hold']] },
   ] },
   matches: { one: 'match', problem: matchProblem, fields: () => [
-    { name: 'opponent', label: 'Opponent', required: true },
+    { name: 'opponent', label: 'Opponent', required: true, suggest: leagueTeams(data.team).slice(1) },
     { name: 'date', label: 'Date', type: 'date', required: true },
     { name: 'time', label: 'Kick-off', type: 'time' },
     { name: 'venue', label: 'Home or away', options: ['', 'Home', 'Away'].map(x => [x, x]) },
@@ -269,6 +286,16 @@ const FORMS = {
     { name: 'them', label: 'Opponent score', type: 'number', min: 0, max: 99 },
     { name: 'stats', label: 'Goals and assists', type: 'stats' },
   ] },
+  others: { one: 'other teams’ result', problem: g => g.home === g.away ? 'Pick two different teams.' : undefined, fields: () => {
+    const options = ['', ...leagueTeams(data.team).slice(1)].map(x => [x, x]);
+    return [
+      { name: 'home', label: 'First team', required: true, options },
+      { name: 'us', label: 'First team’s score', type: 'number', min: 0, max: 99, required: true },
+      { name: 'away', label: 'Second team', required: true, options },
+      { name: 'them', label: 'Second team’s score', type: 'number', min: 0, max: 99, required: true },
+      { name: 'date', label: 'Date', type: 'date', required: true },
+    ];
+  } },
   payments: { one: 'payment', fields: () => [
     { name: 'player', label: 'Player', required: true, options: [['', ''], ...squad(data).sort((a, b) => !!a.past - !!b.past).map(p => [p.id, p.name + (p.past ? ' (past player)' : '')])] },
     { name: 'for', label: 'For', options: [['', 'Season fee'], ['White kit', 'White kit'], ['Green kit', 'Green kit']] },
@@ -288,6 +315,7 @@ const FORMS = {
     { name: 'currency', label: 'Currency symbol', required: true },
     { name: 'field', label: 'Home field' },
     { name: 'league', label: 'League' },
+    { name: 'teams', label: 'Other teams in our division (one per line)', type: 'textarea' },
     { name: 'leagueUrl', label: 'League website', type: 'url' },
     { name: 'contact', label: 'Contact (everyone with the PIN sees this)' },
     { name: 'howToPay', label: 'How to pay (everyone with the PIN sees this)', type: 'textarea' },
@@ -307,7 +335,7 @@ function fieldHtml(f, value) {
   const control = f.options
     ? html`<select name="${f.name}"${required}>${f.options.map(([v, label]) => html`<option value="${v}"${v === (value ?? '') ? html` selected` : ''}>${label}</option>`)}</select>`
     : f.type === 'textarea' ? html`<textarea name="${f.name}" rows="3">${value}</textarea>`
-    : html`<input name="${f.name}" type="${f.type ?? 'text'}" value="${value}"${required}${f.type === 'number' ? html` min="${f.min}" max="${f.max}" step="${f.step ?? 1}"` : ''}>`;
+    : html`<input name="${f.name}" type="${f.type ?? 'text'}" value="${value}"${required}${f.suggest ? html` list="${f.name}-list"` : ''}${f.type === 'number' ? html` min="${f.min}" max="${f.max}" step="${f.step ?? 1}"` : ''}>${f.suggest && html`<datalist id="${f.name}-list">${f.suggest.map(x => html`<option value="${x}"></option>`)}</datalist>`}`;
   return html`<label>${f.label}${control}</label>`;
 }
 

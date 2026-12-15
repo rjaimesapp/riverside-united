@@ -68,3 +68,33 @@ export const forVisitors = data => ({
   players: data.players.map(({ name, ...rest }) => rest),
   payments: data.payments.map(({ note, ...rest }) => ({ ...rest, name: data.players.find(p => p.id === rest.player)?.name })),
 });
+
+export const US = 'Riverside United';
+export const leagueTeams = team => [...new Set([US, ...(team.teams ?? '').split('\n').map(x => x.trim()).filter(Boolean)])];
+
+// Ranked in the league's order: points, then points, goal difference and goals in matches between the tied teams, then overall goal difference and goals.
+// shortcut: cards, drawing lots and the 1-point late forfeit deduction are not tracked, so teams only those could separate share a place. Add them if a season comes down to it.
+export function standings({ team, matches, others }) {
+  const names = leagueTeams(team);
+  const games = [...matches.map(m => ({ ...m, home: US, away: m.opponent })), ...others]
+    .filter(g => isPlayed(g) && names.includes(g.home) && names.includes(g.away));
+  const sums = (name, among) => {
+    const t = { played: 0, points: 0, diff: 0, goals: 0 };
+    for (const g of games) {
+      if (![g.home, g.away].includes(name) || !among.includes(g.home) || !among.includes(g.away)) continue;
+      const [scored, conceded] = g.home === name ? [g.us, g.them] : [g.them, g.us];
+      t.played++;
+      t.goals += scored;
+      t.diff += scored - conceded;
+      t.points += scored > conceded ? 3 : scored === conceded ? 1 : 0;
+    }
+    return t;
+  };
+  const rows = names.map(name => ({ name, ...sums(name, names) }));
+  for (const r of rows) r.tied = sums(r.name, rows.filter(x => x.points === r.points).map(x => x.name));
+  const order = (a, b) => b.points - a.points
+    || b.tied.points - a.tied.points || b.tied.diff - a.tied.diff || b.tied.goals - a.tied.goals
+    || b.diff - a.diff || b.goals - a.goals;
+  rows.sort(order);
+  return rows.map(r => ({ ...r, place: rows.findIndex(x => order(x, r) === 0) + 1 }));
+}

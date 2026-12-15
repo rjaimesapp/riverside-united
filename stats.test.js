@@ -1,7 +1,7 @@
 // Run with: node --test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { total, upcoming, results, record, squad, matchProblem, playerInUse, numberProblem, forVisitors, who } from './stats.js';
+import { total, upcoming, results, record, squad, matchProblem, playerInUse, numberProblem, forVisitors, who, standings } from './stats.js';
 import { lock, unlock } from './lock.js';
 
 const data = {
@@ -73,4 +73,17 @@ test('the visitor copy names only people who paid, has no notes or PIN, and open
   const file = await lock(copy, '2468');
   assert.deepEqual(await unlock(file, '2468'), JSON.parse(JSON.stringify(copy)));
   await assert.rejects(unlock(file, '2469'));
+});
+
+test('league table: points, then head-to-head before goal difference, as the league ranks it', () => {
+  const g = (home, us, them, away) => ({ home, us, them, away });
+  const table = (matches, others) => standings({ team: { teams: 'Ants\nBees\n\nCats' }, matches, others }).map(r => [r.place, r.name, r.played, r.diff, r.points]);
+  // Riverside lost to Ants but has the better goal difference: level on points, Ants rank higher.
+  assert.deepEqual(
+    table([{ opponent: 'Ants', us: 0, them: 1 }, { opponent: 'Bees', us: 5, them: 0 }, { opponent: 'Friendly FC', us: 9, them: 0 }, { opponent: 'Cats' }], [g('Ants', 0, 2, 'Bees'), g('Cats', 1, 1, 'Bees')]),
+    [[1, 'Bees', 3, -3, 4], [2, 'Ants', 2, -1, 3], [3, 'Riverside United', 2, 4, 3], [4, 'Cats', 1, 0, 1]]);
+  // Nobody has played: everyone shares first place.
+  assert.deepEqual(table([], []).map(r => r[0]), [1, 1, 1, 1]);
+  // Level on everything between themselves: overall goal difference decides.
+  assert.deepEqual(table([{ opponent: 'Ants', us: 1, them: 1 }, { opponent: 'Cats', us: 1, them: 0 }], [g('Ants', 3, 0, 'Cats')]).slice(0, 2).map(r => r[1]), ['Ants', 'Riverside United']);
 });

@@ -131,6 +131,17 @@ html { scroll-padding-top: 16px; }
 .kit { display: block; width: min(100%, 640px); margin-top: 32px; border-radius: 6px; }
 
 .lead + .kit { width: min(100%, 420px); margin-top: 12px; }
+.league td { height: 48px; }
+.league .us td { font-weight: 700; background: light-dark(#e3f1ee, #17303a); }
+.league th:first-child, .league td:first-child { width: 4.5em; padding-left: 12px; }
+.league th:last-child, .league td:last-child { padding-right: 12px; }
+.league + .lead { margin-top: 12px; }
+.zh { max-width: 46em; margin-top: 12px; line-height: 1.75; }
+.zh h2 { margin: 32px 0 6px; font-size: 1.25rem; }
+.zh p { margin-top: 6px; }
+.zh em { font-style: normal; font-weight: 600; color: var(--owes); }
+.in2 { padding-left: 1.5em; }
+.in3 { padding-left: 3em; }
 .notice { background: light-dark(#fbe6e0, #47231b); padding: 14px 16px; text-align: center; }
 footer { margin-top: 72px; padding-block: 20px; border-top: 1px solid var(--line); color: var(--soft); }
 footer .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
@@ -154,6 +165,9 @@ summary { cursor: pointer; color: var(--link); min-height: 28px; }
 .hidden { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; opacity: 0; pointer-events: none; }
 
 @media (max-width: 640px) {
+  .league { font-size: 15px; }
+  .league th, .league td { padding-right: 8px; }
+  .league th:first-child, .league td:first-child { width: 3.6em; padding-left: 8px; }
   h1 { font-size: 2rem; }
   .home h1 { font-size: 2.375rem; }
   .home { padding-block: 36px; }
