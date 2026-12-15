@@ -113,6 +113,10 @@ const shirt = number => html`<svg class="shirt" viewBox="0 0 48 44" aria-hidden=
 // Photos are named by player id (not name, the files are public) inside a folder named after the season. If there is no photo, the shirt shows instead.
 const picture = p => html`${data.team.season && html`<img class="photo" src="player-photos/${encodeURIComponent(data.team.season)}/${p.id}.jpg" alt="" loading="lazy">`}${shirt(p.number)}`;
 
+// Tapping a picture opens the real edit form for the captain, and a form that writes a message to the captain for everyone else.
+const face = p => html`<button class="face"${key() ? html` data-form="players" data-id="${p.id}"` : html` data-face="${p.id}"`} aria-label="Change name or position for ${who(p)}">${picture(p)}</button>`;
+const faceHint = () => html`<p class="hint">${key() ? 'Tap a picture to edit that player.' : 'Tap your picture to change your name or position.'}</p>`;
+
 const about = p => [p.role, p.preferred && p.name, p.name && p.number != null && `No. ${p.number}`, p.position].filter(Boolean).join(', ');
 
 // A signature is stored as the season it was for, so everyone has to sign again when the season changes.
@@ -174,7 +178,7 @@ const VIEWS = {
                 <p><a href="payments.html">See who hasn’t paid</a></p>`}
           </section>
         </div>
-        <section><h2>The squad</h2><ul class="squad">${players.map(p => html`<li>${picture(p)}<strong>${who(p)}</strong><p>${about(p)}</p></li>`)}</ul></section>
+        <section><h2>The squad</h2>${faceHint()}<ul class="squad">${players.map(p => html`<li>${face(p)}<strong>${who(p)}</strong><p>${about(p)}</p></li>`)}</ul></section>
       </div>`;
   },
 
@@ -182,8 +186,8 @@ const VIEWS = {
     const players = squad(data).filter(p => !p.past);
     const past = squad(data).filter(p => p.past).sort((a, b) => (a.number ?? 100) - (b.number ?? 100));
     return html`${band('Players', `${count(players.length, 'player')} in the squad`, button('Add player', 'players'))}
-      <div class="wrap"><table><thead><tr><th>Player</th><th class="num">Goals</th><th class="num">Assists</th>${key() && html`<th></th>`}</tr></thead>
-      <tbody>${players.map(p => html`<tr><td><div class="player">${picture(p)}<div><strong>${who(p)}</strong><p>${about(p)}</p>
+      <div class="wrap">${faceHint()}<table><thead><tr><th>Player</th><th class="num">Goals</th><th class="num">Assists</th>${key() && html`<th></th>`}</tr></thead>
+      <tbody>${players.map(p => html`<tr><td><div class="player">${face(p)}<div><strong>${who(p)}</strong><p>${about(p)}</p>
           ${hasSigned(p) ? html`<span class="paid">Form signed</span>` : html`<span class="owes">Form not signed</span> ${key() && html`<button data-signed="${p.id}" aria-label="Mark form signed for ${who(p)}">Mark signed</button>`}`}</div></div></td>
         <td class="num">${p.goals}</td><td class="num">${p.assists}</td>${key() && html`<td class="num">${button('Edit', 'players', { id: p.id, about: p.name })}</td>`}</tr>`)}</tbody></table>
       ${past.length ? html`<section><h2>Past players</h2><p>Kit numbers are never reused, so these stay taken.</p>
@@ -279,12 +283,16 @@ function render() {
 
 // ---------- Forms ----------
 
+// Every choice of one or two positions, such as "Defender / Forward".
+const POSITIONS = ['Goalkeeper', 'Defender', 'Midfielder', 'Forward'].flatMap((a, i, all) => [a, ...all.slice(i + 1).map(b => `${a} / ${b}`)]);
+const positionField = { name: 'position', label: 'Position (one or two)', options: ['', ...POSITIONS].map(x => [x, x]) };
+
 const FORMS = {
   players: { one: 'player', problem: (item, id) => numberProblem(data.players, item, id), fields: () => [
     { name: 'name', label: 'Full name', required: true },
     { name: 'preferred', label: 'Preferred name (shown instead of the full name)' },
     { name: 'number', label: 'Shirt number', type: 'number', min: 0, max: 99 },
-    { name: 'position', label: 'Position', options: ['', 'Goalkeeper', 'Defender', 'Defender / Midfielder', 'Defender / Forward', 'Midfielder', 'Midfielder / Forward', 'Forward'].map(x => [x, x]) },
+    positionField,
     { name: 'role', label: 'Role', options: ['', ...Object.keys(ROLES)].map(x => [x, x]) },
     { name: 'past', label: 'Status', options: [['', 'Current player'], ['yes', 'Past player (keeps their number)']] },
     { name: 'signed', label: 'Consent form', options: [['', 'Not signed'], [data.team.season, 'Signed']] },
@@ -417,6 +425,21 @@ async function openForm({ form: kind, id, player }) {
   }, kind === 'players' && { warning: `Delete ${old.name} for good? This also frees their kit number. To keep the number taken, cancel and set their status to Past player.` }));
 }
 
+// Visitors can't save, so their change goes to the captain as a message.
+function openChange(id) {
+  const p = data.players.find(x => x.id === id);
+  const fields = [{ name: 'shown', label: 'Name shown on the site', required: true }, positionField];
+  showDialog(`Change details for ${who(p)}`, html`<p>This writes a message for you to send to the captain, who updates the site.</p>
+    ${fieldHtml(fields[0], who(p))}${fieldHtml(fields[1], p.position)}`, 'Send to the captain', async form => {
+    const { shown, position } = readForm(form, fields);
+    const changes = [shown !== who(p) && `Name: ${shown}.`, position !== p.position && `Position: ${position ?? 'none'}.`].filter(Boolean);
+    if (!changes.length) throw new Error('Change your name or position first.');
+    const text = `Riverside United site change for No. ${p.number ?? '–'} ${p.name}. ${changes.join(' ')}`;
+    if (!navigator.share) return void prompt('Copy this message and send it to the captain:', text);
+    try { await navigator.share({ text }); } catch { throw new Error('Not sent yet. Press the button again when you’re ready.'); }
+  });
+}
+
 function openSignIn() {
   showDialog('Captain sign in', html`<p>Paste your access key. This device stays signed in until you sign out.</p>
     <input class="hidden" name="username" autocomplete="username" value="Riverside United captain" tabindex="-1" aria-hidden="true" readonly>
@@ -437,6 +460,7 @@ document.addEventListener('click', async e => {
   if (!b) return;
   if ('close' in b.dataset) dialog.close();
   if ('signIn' in b.dataset) openSignIn();
+  if (b.dataset.face) openChange(b.dataset.face);
   if ('signOut' in b.dataset) { localStorage.removeItem('riverside-key'); location.reload(); }
   if (b.dataset.form || b.dataset.signed) {
     b.disabled = true;

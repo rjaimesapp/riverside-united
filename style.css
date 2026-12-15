@@ -97,11 +97,17 @@ td p, .rows p, .squad p, .player p { color: var(--soft); font-size: 1rem; }
 .shirt text { text-anchor: middle; font-size: 17px; font-weight: 700; fill: #0b1522; }
 .photo { width: 48px; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 4px; flex: none; }
 .photo + .shirt { display: none; }
+.face, .player .face { display: block; flex: none; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 6px; background: none; line-height: 0; }
+.face:hover { opacity: 1; outline: 3px solid var(--link); outline-offset: 2px; }
+.squad .face { width: 100%; margin-bottom: 8px; }
+.hint { margin-bottom: 14px; color: var(--soft); }
+.band + .wrap > .hint { margin-top: 28px; }
+.band + .wrap > .hint + table { margin-top: 0; }
 .squad { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 28px 16px; line-height: 1.3; }
-.squad .shirt { width: 100%; aspect-ratio: 4 / 5; padding: 16%; margin-bottom: 8px; border-radius: 6px; background: light-dark(#e4eef0, #16283b); }
+.squad .shirt { width: 100%; aspect-ratio: 4 / 5; padding: 16%; border-radius: 6px; background: light-dark(#e4eef0, #16283b); }
 .squad .photo + .shirt { display: none; }
 
-.squad .photo { display: block; width: 100%; margin-bottom: 8px; border-radius: 6px; }
+.squad .photo { display: block; width: 100%; border-radius: 6px; }
 .taken { margin-top: 12px; font-size: 1.25rem; font-weight: 600; }
 .past { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); column-gap: 40px; margin-top: 12px; }
 .past li { display: flex; align-items: center; gap: 14px; min-height: 52px; border-top: 1px solid var(--line); }
