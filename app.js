@@ -228,8 +228,7 @@ const VIEWS = {
         <section><h2>Paid by the captain</h2><ul class="rows">
           ${newestFirst(data.expenses).map(x => html`<li><div><strong>${x.what}</strong>${key() && html`<p>${day(x.date, true)}</p>`}</div><b>${money(x.amount)}</b>
             ${button('Edit', 'expenses', { id: x.id, about: x.what })}</li>`)}
-          ${data.team.bond && html`<li><div><strong>Deposit</strong><p>Refundable${key() && ', so not counted in the team fund'}</p></div><b>${money(data.team.bond)}</b></li>`}
-          <li class="total"><div><strong>Total paid</strong></div><b>${money(total([{ amount: spent }, { amount: data.team.bond }]))}</b></li></ul></section>
+          ${data.team.bond && html`<li><div><strong>Deposit</strong><p>Refundable${key() && ', so not counted in the team fund'}</p></div><b>${money(data.team.bond)}</b></li>`}</ul></section>
         ${key() && html`<section><h2>Team fund</h2><p>This shows only when you’re signed in.</p>
           <dl class="fund"><div><dt>Collected</dt><dd>${money(got)}</dd></div><div><dt>Spent</dt><dd>${money(spent)}</dd></div><div><dt>Left</dt><dd>${money(total([{ amount: got }, { amount: -spent }]))}</dd></div></dl></section>`}
       </div>`;

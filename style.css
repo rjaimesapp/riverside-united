@@ -116,7 +116,6 @@ td p, .rows p, .squad p, .player p { color: var(--soft); font-size: 1rem; }
 
 .rows li { display: flex; align-items: center; gap: 16px; padding-block: 12px; border-top: 1px solid var(--line); }
 .rows li > div { flex: 1; }
-.rows .total { border-top: 2px solid var(--ink); font-size: 1.25rem; }
 .score { text-align: right; }
 .score b { display: block; font-size: 1.5rem; line-height: 1.2; color: var(--ink); }
 .scorers li { display: flex; justify-content: space-between; padding-block: 6px; border-top: 1px solid var(--line); }
