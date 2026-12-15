@@ -226,9 +226,10 @@ const VIEWS = {
             <div><strong>${playerName(x.player)}</strong><p>${[day(x.date, true), x.for, x.note].filter(Boolean).join(', ')}</p></div><b>${money(x.amount)}</b>
             ${button('Edit', 'payments', { id: x.id, about: `payment from ${playerName(x.player)}` })}</li>`)}</ul>` : html`<p>None yet.</p>`}</section>
         <section><h2>Paid by the captain</h2><ul class="rows">
-          ${newestFirst(data.expenses).map(x => html`<li><div><strong>${x.what}</strong>${key() && html`<p>${money(x.amount)}, ${day(x.date, true)}</p>`}</div><span class="paid">Paid</span>
+          ${newestFirst(data.expenses).map(x => html`<li><div><strong>${x.what}</strong>${key() && html`<p>${day(x.date, true)}</p>`}</div><b>${money(x.amount)}</b>
             ${button('Edit', 'expenses', { id: x.id, about: x.what })}</li>`)}
-          ${data.team.bond && html`<li><div><strong>Deposit</strong>${key() && html`<p>${money(data.team.bond)}, refundable, so not counted in the team fund</p>`}</div><span class="paid">Paid</span></li>`}</ul></section>
+          ${data.team.bond && html`<li><div><strong>Deposit</strong><p>Refundable${key() && ', so not counted in the team fund'}</p></div><b>${money(data.team.bond)}</b></li>`}
+          <li class="total"><div><strong>Total paid</strong></div><b>${money(total([{ amount: spent }, { amount: data.team.bond }]))}</b></li></ul></section>
         ${key() && html`<section><h2>Team fund</h2><p>This shows only when you’re signed in.</p>
           <dl class="fund"><div><dt>Collected</dt><dd>${money(got)}</dd></div><div><dt>Spent</dt><dd>${money(spent)}</dd></div><div><dt>Left</dt><dd>${money(total([{ amount: got }, { amount: -spent }]))}</dd></div></dl></section>`}
       </div>`;
@@ -274,9 +275,9 @@ const pinScreen = () => html`<form class="pin"><img src="images/crest.png" alt="
 function render() {
   document.querySelector('header').innerHTML = html`<div class="wrap"><a class="brand" href="index.html"><img src="images/crest.png" alt="">Riverside United</a>
     <nav aria-label="Main">${Object.entries(PAGES).map(([p, label]) => html`<a href="${p}.html"${page.startsWith(p) ? html` aria-current="page"` : ''}>${label}</a>`)}</nav></div>`;
-  document.querySelector('footer').innerHTML = html`<div class="wrap">${key()
-    ? html`<p>Signed in as captain, so you also see past players’ names. Visitors don’t. Your changes reach them within about 5 minutes.</p><button class="quiet" data-sign-out>Sign out</button>`
-    : html`<button class="quiet" data-sign-in>Captain sign in</button>`}</div>`;
+  document.querySelector('footer').innerHTML = key()
+    ? html`<div class="wrap"><p>Signed in as captain, so you also see past players’ names. Visitors don’t. Your changes reach them within about 5 minutes.</p><button class="quiet" data-sign-out>Sign out</button></div>`
+    : '';
   main.innerHTML = !data && locked ? pinScreen() : html`${notice && html`<p class="notice" role="alert">${notice}</p>`}${data && VIEWS[page]()}`;
   const signForm = main.querySelector('#sign');
   if (signForm) startSigning(signForm, squad(data).filter(p => !p.past));
@@ -460,7 +461,6 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('button');
   if (!b) return;
   if ('close' in b.dataset) dialog.close();
-  if ('signIn' in b.dataset) openSignIn();
   if (b.dataset.face) openChange(b.dataset.face);
   if ('signOut' in b.dataset) { localStorage.removeItem('riverside-key'); location.reload(); }
   if (b.dataset.form || b.dataset.signed) {
@@ -499,3 +499,8 @@ try {
   notice = e.message;
 }
 render();
+
+// There is no sign-in button. The captain opens the site with #captain at the end of the address.
+const checkAddress = () => location.hash === '#captain' && !key() && openSignIn();
+addEventListener('hashchange', checkAddress);
+checkAddress();
