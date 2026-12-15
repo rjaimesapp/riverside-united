@@ -284,9 +284,7 @@ function render() {
 
 // ---------- Forms ----------
 
-// Every choice of one or two positions, such as "Defender / Forward".
-const POSITIONS = ['Goalkeeper', 'Defender', 'Midfielder', 'Forward'].flatMap((a, i, all) => [a, ...all.slice(i + 1).map(b => `${a} / ${b}`)]);
-const positionField = { name: 'position', label: 'Position (one or two)', options: ['', ...POSITIONS].map(x => [x, x]) };
+const positionField = { name: 'position', label: 'Position (one or two)', type: 'positions' };
 
 const FORMS = {
   players: { one: 'player', problem: (item, id) => numberProblem(data.players, item, id), fields: () => [
@@ -354,6 +352,8 @@ const FORMS = {
 function fieldHtml(f, value) {
   if (f.type === 'stats') return html`<fieldset><legend>${f.label}</legend>${squad(data).filter(p => !p.past || value?.[p.id]).map(p => html`<div class="stat"><span>${who(p)}</span>
     ${[['g', 'Goals'], ['a', 'Assists']].map(([s, label]) => html`<label>${label} <input type="number" min="0" max="99" inputmode="numeric" name="${s}:${p.id}" value="${value?.[p.id]?.[s]}" aria-label="${label}, ${who(p)}"></label>`)}</div>`)}</fieldset>`;
+  if (f.type === 'positions') return html`<fieldset class="checks"><legend>${f.label}</legend>${['Goalkeeper', 'Defender', 'Midfielder', 'Forward'].map(x =>
+    html`<label><input type="checkbox" name="${f.name}" value="${x}"${value?.split(' / ').includes(x) ? html` checked` : ''}>${x}</label>`)}</fieldset>`;
   const required = f.required ? html` required` : '';
   const control = f.options
     ? html`<select name="${f.name}"${required}>${f.options.map(([v, label]) => html`<option value="${v}"${v === (value ?? '') ? html` selected` : ''}>${label}</option>`)}</select>`
@@ -371,12 +371,22 @@ function readForm(form, fields) {
         if (g || a) (item.stats ??= {})[id] = { g, a };
       }
     } else {
-      const value = form.elements[f.name].value.trim();
+      const value = f.type === 'positions'
+        ? [...form.querySelectorAll(`[name=${f.name}]:checked`)].map(box => box.value).join(' / ')
+        : form.elements[f.name].value.trim();
       if (value !== '') item[f.name] = f.type === 'number' ? Number(value) : value;
     }
   }
   return item;
 }
+
+// Once two positions are ticked, the others can't be.
+function limitPositions() {
+  const boxes = [...dialog.querySelectorAll('[name=position]')];
+  const full = boxes.filter(b => b.checked).length >= 2;
+  for (const b of boxes) b.disabled = full && !b.checked;
+}
+dialog.addEventListener('change', limitPositions);
 
 function showDialog(title, body, submitLabel, onSubmit, onDelete) {
   dialog.innerHTML = html`<form><h2 id="form-title">${title}</h2>${body}<p class="error" role="alert"></p>
@@ -399,6 +409,7 @@ function showDialog(title, body, submitLabel, onSubmit, onDelete) {
   };
   form.addEventListener('submit', e => { e.preventDefault(); run(() => onSubmit(form)); });
   form.querySelector('.delete')?.addEventListener('click', () => confirm(onDelete.warning ?? 'Delete this for good?') && run(onDelete));
+  limitPositions();
   dialog.showModal();
 }
 
