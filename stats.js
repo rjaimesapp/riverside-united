@@ -61,10 +61,10 @@ export function numberProblem(players, item, id) {
   if (owner) return `Number ${item.number} belongs to ${owner.name}${owner.past ? ', a past player' : ''}. Pick another number.`;
 }
 
-// What the public file may hold: no player names, no payment notes (they often contain names), no PIN.
+// What the public file may hold: no PIN, no payment notes, and player names only on the payments they made.
 export const forVisitors = data => ({
   ...data,
   team: { ...data.team, pin: undefined },
   players: data.players.map(({ name, ...rest }) => rest),
-  payments: data.payments.map(({ note, ...rest }) => rest),
+  payments: data.payments.map(({ note, ...rest }) => ({ ...rest, name: data.players.find(p => p.id === rest.player)?.name })),
 });

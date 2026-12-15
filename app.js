@@ -201,15 +201,15 @@ const VIEWS = {
             <div><strong>${who(p)}</strong>${p.paid ? html`<p>${money(p.paid)} paid so far</p>` : ''}</div>${p.hold ? html`<span>On hold</span>` : html`<span class="owes">${money(p.owes)}</span>`}
             ${button('Add payment', 'payments', { player: p.id, about: `from ${p.name}` })}</li>`)}</ul>` : html`<p>${data.team.fee == null ? 'The season fee hasn’t been set yet.' : 'Everyone has paid.'}</p>`}
           ${data.team.newKits && html`<p class="lead"><strong>New kits:</strong> ${data.team.newKits}</p>`}</section>
+        <section><h2>Payments made</h2>${data.payments.length ? html`<ul class="rows">${newestFirst(data.payments).map(x => html`<li>
+            <div><strong>${x.name ?? playerName(x.player)}</strong><p>${[day(x.date, true), x.for, x.note].filter(Boolean).join(', ')}</p></div><b>${money(x.amount)}</b>
+            ${button('Edit', 'payments', { id: x.id, about: `payment from ${playerName(x.player)}` })}</li>`)}</ul>` : html`<p>None yet.</p>`}</section>
         <section><h2>Paid by the captain</h2><ul class="rows">
           ${newestFirst(data.expenses).map(x => html`<li><div><strong>${x.what}</strong>${key() && html`<p>${money(x.amount)}, ${day(x.date, true)}</p>`}</div><span class="paid">Paid</span>
             ${button('Edit', 'expenses', { id: x.id, about: x.what })}</li>`)}
           ${data.team.bond && html`<li><div><strong>Deposit</strong>${key() && html`<p>${money(data.team.bond)}, refundable, so not counted in the team fund</p>`}</div><span class="paid">Paid</span></li>`}</ul></section>
-        ${key() && html`<section><h2>Team fund</h2><p>This and the payments below show only when you’re signed in.</p>
-          <dl class="fund"><div><dt>Collected</dt><dd>${money(got)}</dd></div><div><dt>Spent</dt><dd>${money(spent)}</dd></div><div><dt>Left</dt><dd>${money(total([{ amount: got }, { amount: -spent }]))}</dd></div></dl></section>
-        <section><h2>Payments received</h2>${data.payments.length ? html`<ul class="rows">${newestFirst(data.payments).map(x => html`<li>
-            <div><strong>${playerName(x.player)}</strong><p>${[day(x.date, true), x.for, x.note].filter(Boolean).join(', ')}</p></div><b>${money(x.amount)}</b>
-            ${button('Edit', 'payments', { id: x.id, about: `payment from ${playerName(x.player)}` })}</li>`)}</ul>` : html`<p>None yet.</p>`}</section>`}
+        ${key() && html`<section><h2>Team fund</h2><p>This shows only when you’re signed in.</p>
+          <dl class="fund"><div><dt>Collected</dt><dd>${money(got)}</dd></div><div><dt>Spent</dt><dd>${money(spent)}</dd></div><div><dt>Left</dt><dd>${money(total([{ amount: got }, { amount: -spent }]))}</dd></div></dl></section>`}
       </div>`;
   },
 
@@ -241,7 +241,7 @@ function render() {
   document.querySelector('header').innerHTML = html`<div class="wrap"><a class="brand" href="index.html"><img src="images/crest.png" alt="">Riverside United</a>
     <nav aria-label="Main">${Object.entries(PAGES).map(([p, label]) => html`<a href="${p}.html"${p === page ? html` aria-current="page"` : ''}>${label}</a>`)}</nav></div>`;
   document.querySelector('footer').innerHTML = html`<div class="wrap">${key()
-    ? html`<p>Signed in as captain, so you see names. Visitors see kit numbers only, and your changes reach them within about 5 minutes.</p><button class="quiet" data-sign-out>Sign out</button>`
+    ? html`<p>Signed in as captain, so you see names. Visitors see names only under Payments made, and your changes reach them within about 5 minutes.</p><button class="quiet" data-sign-out>Sign out</button>`
     : html`<button class="quiet" data-sign-in>Captain sign in</button>`}</div>`;
   main.innerHTML = !data && locked ? pinScreen() : html`${notice && html`<p class="notice" role="alert">${notice}</p>`}${data && VIEWS[page]()}`;
 }
