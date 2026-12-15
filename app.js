@@ -267,9 +267,24 @@ const VIEWS = {
   },
 };
 
-const pinScreen = () => html`<form class="pin"><img src="images/crest.png" alt=""><h1>Enter the team PIN</h1>
-  <label>PIN<input name="pin" inputmode="numeric" autocomplete="off" required autofocus></label>
-  ${notice && html`<p class="error" role="alert">${notice}</p>`}<button>Open the site</button></form>`;
+// Works like a phone lock: the dots fill up and the last digit opens the site. The file says how many digits to expect.
+let typed = '';
+const pinScreen = () => html`<div class="pin ${notice ? 'wrong' : ''}"><img src="images/crest.png" alt=""><h1>Enter the team PIN</h1>
+  <p class="dots" role="img" aria-label="No digits entered">${Array.from({ length: locked.digits }, () => html`<span></span>`)}</p>
+  <p class="error" role="alert">${notice}</p>
+  <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(n => html`<button data-pin="${n}">${n}</button>`)}<button data-pin="erase" aria-label="Delete the last digit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7zM12 9.5l5 5M17 9.5l-5 5"/></svg></button></div></div>`;
+
+async function pressKey(k) {
+  if (typed.length === locked.digits) return; // the last try is still being checked
+  typed = k === 'erase' ? typed.slice(0, -1) : typed + k;
+  const dots = main.querySelector('.dots');
+  dots.setAttribute('aria-label', `${count(typed.length, 'digit')} entered`);
+  [...dots.children].forEach((dot, n) => dot.classList.toggle('on', n < typed.length));
+  if (typed.length < locked.digits) return;
+  await openWith(typed);
+  typed = '';
+  render();
+}
 
 function render() {
   document.querySelector('header').innerHTML = html`<div class="wrap"><a class="brand" href="index.html"><img src="images/crest.png" alt="">Riverside United</a>
@@ -329,7 +344,7 @@ const FORMS = {
     { name: 'amount', label: 'Amount', type: 'number', min: 0.01, step: 0.01, required: true },
     { name: 'date', label: 'Date', type: 'date', required: true },
   ] },
-  team: { one: 'team info', fields: () => [
+  team: { one: 'team info', problem: t => /^\d{4,8}$/.test(t.pin) ? undefined : 'The visitor PIN must be 4 to 8 digits.', fields: () => [
     { name: 'pin', label: 'Visitor PIN (changing it makes everyone enter the new one)', required: true },
     { name: 'season', label: 'Season (also the name of its photo folder)', required: true },
     { name: 'fee', label: 'Season fee per player', type: 'number', min: 0, step: 0.01 },
@@ -472,6 +487,7 @@ document.addEventListener('click', async e => {
   if (!b) return;
   if ('close' in b.dataset) dialog.close();
   if (b.dataset.face) openChange(b.dataset.face);
+  if (b.dataset.pin) pressKey(b.dataset.pin);
   if ('signOut' in b.dataset) { localStorage.removeItem('riverside-key'); location.reload(); }
   if (b.dataset.form || b.dataset.signed) {
     b.disabled = true;
@@ -488,12 +504,10 @@ document.addEventListener('click', async e => {
   }
 });
 
-main.addEventListener('submit', async e => {
-  if (!e.target.matches('.pin')) return;
-  e.preventDefault();
-  e.target.querySelector('button').disabled = true;
-  await openWith(e.target.elements.pin.value.trim());
-  render();
+document.addEventListener('keydown', e => {
+  if (data || !locked || dialog.open || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (/^\d$/.test(e.key)) pressKey(e.key);
+  if (e.key === 'Backspace') pressKey('erase');
 });
 
 // Drop any image whose file is missing; for a player that reveals the shirt.
