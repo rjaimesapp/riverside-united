@@ -29,7 +29,7 @@ export const who = p => p.name ?? (p.number == null ? 'No number yet' : `No. ${p
 export function squad({ team, players, matches, payments }) {
   return players.map(p => {
     const lines = matches.map(m => m.stats?.[p.id]).filter(Boolean);
-    const paid = total(payments.filter(x => x.player === p.id));
+    const paid = total(payments.filter(x => x.player === p.id && !x.for)); // x.for marks a kit payment, not the season fee
     return {
       ...p,
       goals: lines.reduce((t, s) => t + (s.g || 0), 0),

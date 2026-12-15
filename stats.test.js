@@ -33,6 +33,8 @@ test('squad totals', () => {
   assert.deepEqual([bo.goals, bo.assists, bo.owes], [1, 2, 0]);
   assert.deepEqual([cy.paid, cy.owes], [0, 100]);
   assert.equal(squad({ ...data, team: {} })[2].owes, null);
+  const kit = squad({ ...data, payments: [{ player: 'c', amount: 1000, for: 'White kit' }, { player: 'c', amount: 30 }] })[2];
+  assert.deepEqual([kit.paid, kit.owes], [30, 70]);
 });
 
 test('match checks', () => {

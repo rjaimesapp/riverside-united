@@ -200,12 +200,14 @@ const VIEWS = {
         <section><h2>Season fees</h2>
           <table><thead><tr><th>Player</th><th class="num">Paid</th><th class="num">Owes</th>${key() && html`<th></th>`}</tr></thead>
           <tbody>${players.map(p => html`<tr><td><strong>${who(p)}</strong></td><td class="num">${money(p.paid)}</td><td class="num">${owesCell(p)}</td>
-            ${key() && html`<td class="num">${p.owes !== 0 && button('Add payment', 'payments', { player: p.id, about: `from ${p.name}` })}</td>`}</tr>`)}</tbody></table></section>
+            ${key() && html`<td class="num">${p.owes !== 0 && button('Add payment', 'payments', { player: p.id, about: `from ${p.name}` })}</td>`}</tr>`)}</tbody></table>
+          ${data.team.newKits && html`<p class="lead"><strong>New kits:</strong> ${data.team.newKits}</p>`}</section>
         <section><h2>Team fund</h2>
-          <dl class="fund"><div><dt>Collected</dt><dd>${money(got)}</dd></div><div><dt>Spent</dt><dd>${money(spent)}</dd></div><div><dt>Left</dt><dd>${money(total([{ amount: got }, { amount: -spent }]))}</dd></div></dl></section>
+          <dl class="fund"><div><dt>Collected</dt><dd>${money(got)}</dd></div><div><dt>Spent</dt><dd>${money(spent)}</dd></div><div><dt>Left</dt><dd>${money(total([{ amount: got }, { amount: -spent }]))}</dd></div></dl>
+          ${data.team.bond && html`<p class="lead">The league also holds our refundable bond of ${money(data.team.bond)}. It isn’t counted above.</p>`}</section>
         <div class="columns">
           <section><h2>Payments received</h2>${data.payments.length ? html`<ul class="rows">${newestFirst(data.payments).map(x => html`<li>
-            <div><strong>${playerName(x.player)}</strong><p>${[day(x.date, true), x.note].filter(Boolean).join(', ')}</p></div><b>${money(x.amount)}</b>
+            <div><strong>${playerName(x.player)}</strong><p>${[day(x.date, true), x.for, x.note].filter(Boolean).join(', ')}</p></div><b>${money(x.amount)}</b>
             ${button('Edit', 'payments', { id: x.id, about: `payment from ${playerName(x.player)}` })}</li>`)}</ul>` : html`<p>None yet.</p>`}</section>
           <section><h2>Expenses</h2>${data.expenses.length ? html`<ul class="rows">${newestFirst(data.expenses).map(x => html`<li>
             <div><strong>${x.what}</strong><p>${day(x.date, true)}</p></div><b>${money(x.amount)}</b>
@@ -220,10 +222,10 @@ const VIEWS = {
   team() {
     const t = data.team;
     const link = /^https?:\/\//.test(t.leagueUrl) && html`<a href="${t.leagueUrl}">${t.league || t.leagueUrl}</a>`;
-    const rows = [['Season', t.season], ['Home field', t.field], ['League', link || t.league], ['Contact', t.contact], ['How to pay', t.howToPay], ['Kit', t.kit], ['Notes', t.notes]];
+    const rows = [['Season', t.season], ['Home field', t.field], ['League', link || t.league], ['Contact', t.contact], ['How to pay', t.howToPay], ['Kit', t.kit], ['New kits', t.newKits], ['Notes', t.notes]];
     return html`${band('Team info', 'Where we play, what we wear and how to reach us', button('Edit team info', 'team'))}
       <div class="wrap"><dl class="info">${rows.filter(([, v]) => v || key()).map(([k, v]) => html`<div><dt>${k}</dt><dd>${v || 'Not added yet'}</dd></div>`)}</dl>
-      <img class="kit" src="images/kit.jpg" alt="The team’s two kits: white fading to black, and teal with black sleeves"></div>`;
+      <img class="kit" src="images/kit.jpg" alt="The team’s two kits: white fading to black, and green with black sleeves"></div>`;
   },
 };
 
@@ -261,6 +263,7 @@ const FORMS = {
   ] },
   payments: { one: 'payment', fields: () => [
     { name: 'player', label: 'Player', required: true, options: [['', ''], ...squad(data).sort((a, b) => !!a.past - !!b.past).map(p => [p.id, p.name + (p.past ? ' (past player)' : '')])] },
+    { name: 'for', label: 'For', options: [['', 'Season fee'], ['White kit', 'White kit'], ['Green kit', 'Green kit']] },
     { name: 'amount', label: 'Amount', type: 'number', min: 0.01, step: 0.01, required: true },
     { name: 'date', label: 'Date', type: 'date', required: true },
     { name: 'note', label: 'Note (only you see this)' },
@@ -281,6 +284,8 @@ const FORMS = {
     { name: 'contact', label: 'Contact (everyone with the PIN sees this)' },
     { name: 'howToPay', label: 'How to pay (everyone with the PIN sees this)', type: 'textarea' },
     { name: 'kit', label: 'Kit', type: 'textarea' },
+    { name: 'newKits', label: 'Ordering new kits', type: 'textarea' },
+    { name: 'bond', label: 'Refundable bond held by the league', type: 'number', min: 0 },
     { name: 'notes', label: 'Notes', type: 'textarea' },
   ] },
 };
@@ -340,7 +345,7 @@ async function openForm({ form: kind, id, player }) {
   await loadForEditing();
   const { one, fields, problem } = FORMS[kind];
   const old = kind === 'team' ? data.team : data[kind].find(x => x.id === id);
-  const itemId = id ?? crypto.randomUUID(); // fixed now, so pressing Save twice can't add it twice
+  const itemId = id || crypto.randomUUID(); // an Add button's id is '', not undefined. Fixed now, so pressing Save twice can't add it twice
   if (id && !old) throw new Error(`That ${one} was already deleted.`);
   const start = old ?? { date: kind === 'matches' ? undefined : today(), player, amount: player && squad(data).find(p => p.id === player).owes };
   const shown = fields();
