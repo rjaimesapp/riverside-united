@@ -141,7 +141,7 @@ const VIEWS = {
     const [last] = results(data.matches);
     const r = record(data.matches);
     const everyone = squad(data), players = everyone.filter(p => !p.past);
-    const owing = players.filter(p => p.owes);
+    const owing = players.filter(p => p.owes && !p.hold);
     const scorers = everyone.filter(p => p.goals).sort((a, b) => b.goals - a.goals).slice(0, 5);
     return html`
       <div class="band home"><div class="wrap">
@@ -190,13 +190,13 @@ const VIEWS = {
   },
 
   payments() {
-    const owing = squad(data).filter(p => !p.past && p.owes), got = total(data.payments), spent = total(data.expenses);
+    const unpaid = squad(data).filter(p => !p.past && p.owes).sort((a, b) => !!a.hold - !!b.hold), got = total(data.payments), spent = total(data.expenses);
     return html`${band('Payments', data.team.fee == null ? 'The season fee hasn’t been set yet' : `Season fee: ${money(data.team.fee)} per player`,
         html`${button('Record payment', 'payments')} ${button('Add expense', 'expenses')} ${button('Set season fee', 'team')}`)}
       <div class="wrap">
         <section><h2>Not paid yet</h2>
-          ${owing.length ? html`<ul class="rows">${owing.map(p => html`<li>
-            <div><strong>${who(p)}</strong>${p.paid ? html`<p>${money(p.paid)} paid so far</p>` : ''}</div><span class="owes">${money(p.owes)}</span>
+          ${unpaid.length ? html`<ul class="rows">${unpaid.map(p => html`<li>
+            <div><strong>${who(p)}</strong>${p.paid ? html`<p>${money(p.paid)} paid so far</p>` : ''}</div>${p.hold ? html`<span>On hold</span>` : html`<span class="owes">${money(p.owes)}</span>`}
             ${button('Add payment', 'payments', { player: p.id, about: `from ${p.name}` })}</li>`)}</ul>` : html`<p>${data.team.fee == null ? 'The season fee hasn’t been set yet.' : 'Everyone has paid.'}</p>`}
           ${data.team.newKits && html`<p class="lead"><strong>New kits:</strong> ${data.team.newKits}</p>`}</section>
         <section><h2>Paid by the manager</h2><ul class="rows">
@@ -245,6 +245,7 @@ const FORMS = {
     { name: 'number', label: 'Shirt number', type: 'number', min: 0, max: 99 },
     { name: 'position', label: 'Position', options: ['', 'Goalkeeper', 'Defender', 'Defender / Midfielder', 'Defender / Forward', 'Midfielder', 'Midfielder / Forward', 'Forward'].map(x => [x, x]) },
     { name: 'past', label: 'Status', options: [['', 'Current player'], ['yes', 'Past player (keeps their number)']] },
+    { name: 'hold', label: 'Season fee', options: [['', 'Due as normal'], ['yes', 'On hold']] },
   ] },
   matches: { one: 'match', problem: matchProblem, fields: () => [
     { name: 'opponent', label: 'Opponent', required: true },
