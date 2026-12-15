@@ -61,6 +61,10 @@ export function numberProblem(players, item, id) {
   if (owner) return `Number ${item.number} belongs to ${owner.name}${owner.past ? ', a past player' : ''}. Pick another number.`;
 }
 
+// The lowest numbers from 1 to 99 that nobody has ever had.
+export const openNumbers = (players, howMany) =>
+  Array.from({ length: 99 }, (_, i) => i + 1).filter(n => !players.some(p => p.number === n)).slice(0, howMany);
+
 // What the public file may hold: no PIN, no payment notes and no past players' names.
 export const forVisitors = data => ({
   ...data,

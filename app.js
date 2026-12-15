@@ -1,6 +1,6 @@
-import { total, isPlayed, upcoming, results, newestFirst, record, squad, who, matchProblem, numberProblem, playerInUse, forVisitors, US, leagueTeams, standings } from './stats.js';
-import { lock, unlock, toBase64, fromBase64 } from './lock.js';
-import { startSigning } from './sign.js';
+import { total, isPlayed, upcoming, results, newestFirst, record, squad, who, matchProblem, numberProblem, openNumbers, playerInUse, forVisitors, US, leagueTeams, standings } from './stats.js?v=535278d7';
+import { lock, unlock, toBase64, fromBase64 } from './lock.js?v=535278d7';
+import { startSigning } from './sign.js?v=535278d7';
 
 const OWNER = 'rjaimesapp';
 const API = `https://api.github.com/repos/${OWNER}/`;
@@ -190,6 +190,7 @@ const VIEWS = {
       <tbody>${players.map(p => html`<tr><td><div class="player">${face(p)}<div><strong>${who(p)}</strong><p>${about(p)}</p>
           ${hasSigned(p) ? html`<span class="paid">Form signed</span>` : html`<span class="owes">Form not signed</span> ${key() && html`<button data-signed="${p.id}" aria-label="Mark form signed for ${who(p)}">Mark signed</button>`}`}</div></div></td>
         <td class="num">${p.goals}</td><td class="num">${p.assists}</td>${key() && html`<td class="num">${button('Edit', 'players', { id: p.id, about: p.name })}</td>`}</tr>`)}</tbody></table>
+      <section><h2>Open kit numbers</h2><p>Nobody has had these, so a new player can pick one.</p><p class="taken">${openNumbers(data.players, 10).join(', ')}</p></section>
       ${past.length ? html`<section><h2>Past players</h2><p>Kit numbers are never reused, so these stay taken.</p>
         ${!key() ? html`<p class="taken">${[...new Set(past.map(p => p.number))].filter(n => n != null).join(', ')}</p>` : html`<ul class="past">${past.map(p => html`<li><b>${p.number ?? '–'}</b><span>${p.name}</span>${button('Edit', 'players', { id: p.id, about: p.name })}</li>`)}</ul>`}</section>` : ''}</div>`;
   },

@@ -1,8 +1,9 @@
 // Run with: node --test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { total, upcoming, results, record, squad, matchProblem, playerInUse, numberProblem, forVisitors, who, standings } from './stats.js';
+import { total, upcoming, results, record, squad, matchProblem, playerInUse, numberProblem, forVisitors, who, standings, openNumbers } from './stats.js';
 import { lock, unlock } from './lock.js';
+import { outdated } from './stamp.mjs';
 
 const data = {
   team: { fee: 100 },
@@ -58,6 +59,7 @@ test('kit numbers are never reused, even from past players', () => {
   assert.equal(numberProblem(players, { number: 12 }, 'new'), undefined);
   assert.equal(numberProblem(players, {}, 'new'), undefined);
   assert.equal(numberProblem(players, { number: 11 }, 'a'), undefined);
+  assert.deepEqual(openNumbers(players, 13), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14]);
   assert.equal(numberProblem(players, { number: 15 }, 'd'), undefined); // an old clash can still be edited
 });
 
@@ -85,3 +87,5 @@ test('league table: points, then head-to-head before goal difference, as the lea
   // Level on everything between themselves: overall goal difference decides.
   assert.deepEqual(table([{ opponent: 'Ants', us: 1, them: 1 }, { opponent: 'Cats', us: 1, them: 0 }], [g('Ants', 3, 0, 'Cats')]).slice(0, 2).map(r => r[1]), ['Ants', 'Riverside United']);
 });
+
+test('file versions are up to date (if not, run: node stamp.mjs)', () => assert.deepEqual(outdated.map(([f]) => f), []));
