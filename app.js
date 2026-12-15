@@ -225,11 +225,11 @@ const VIEWS = {
   },
 
   // The rules text lives in rules.html.
-  rules: () => html`${band('League rules', '2027 Greater Taipei Adult Football League')}<div class="wrap">
-    <p class="lead"><a href="rules-zh.html" lang="zh-Hant">中文版（競賽規程原文）</a></p>${new Safe(document.querySelector('#rules').innerHTML)}</div>`,
+  rules: () => html`${band('League rules', '2027 Greater Taipei Adult Football League')}<div class="wrap">${new Safe(document.querySelector('#rules').innerHTML)}</div>`,
 
   // Text taken from the league's PDF. Each entry is a level (h for a heading, 0 to 3 for indent) and its pieces; em marks the PDF's colored words.
   'rules-zh': () => html`${band('競賽規程', '116年大臺北社會人足球聯賽')}<div class="wrap"><p class="lead"><a href="rules.html">English version</a></p>
+    <p class="must" lang="zh-Hant"><a href="images/consent-form.jpg" target="_blank" rel="noopener">球員參賽同意書</a>：所有球員都必須簽名</p>
     <div class="zh" lang="zh-Hant">${data.rulesZh.map(([level, ...pieces]) => {
       const text = pieces.map(x => x.em ? html`<em>${x.em}</em>` : x);
       return level === 'h' ? html`<h2>${text}</h2>` : html`<p class="in${level}">${text}</p>`;
