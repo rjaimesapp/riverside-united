@@ -1,0 +1,407 @@
+import { total, isPlayed, upcoming, results, newestFirst, record, squad, who, matchProblem, numberProblem, playerInUse, forVisitors } from './stats.js';
+import { lock, unlock, toBase64, fromBase64 } from './lock.js';
+
+const OWNER = 'rjaimesapp';
+const API = `https://api.github.com/repos/${OWNER}/`;
+const PRIVATE = 'riverside-united-data/contents/data.json'; // everything, names included
+const PUBLIC = 'riverside-united/contents/visitor-data.json'; // no names, encrypted with the PIN
+const LIVE = `https://raw.githubusercontent.com/${OWNER}/riverside-united/main/visitor-data.json`;
+const NEW_KEY = `https://github.com/settings/personal-access-tokens/new?name=Riverside+United+site&target_name=${OWNER}&expires_in=365&contents=write`;
+
+const PAGES = { index: 'Home', players: 'Players', matches: 'Matches', payments: 'Payments', team: 'Team info' };
+const page = document.body.dataset.page;
+const main = document.querySelector('main');
+const dialog = document.querySelector('dialog');
+
+let data, sha, notice, locked;
+
+// ---------- HTML: every ${value} is escaped unless it came from html`` itself; false and null print nothing ----------
+
+class Safe extends String {}
+const escape = v => v instanceof Safe ? v : v === false ? '' : String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
+const html = (parts, ...values) =>
+  new Safe(String.raw({ raw: parts }, ...values.map(v => [v].flat().map(escape).join(''))));
+
+// ---------- Reading and saving ----------
+
+const key = () => localStorage.getItem('riverside-key');
+
+const PROBLEMS = {
+  401: 'That access key is wrong or has expired. Sign in with a new one.',
+  403: 'GitHub refused. The key needs “Contents: read and write” for both Riverside repositories.',
+  404: 'GitHub can’t find the team’s data with this key. Check the key covers both Riverside repositories.',
+  409: 'The data was changed somewhere else while this form was open. Close the form, open it again and redo your change.',
+};
+
+async function github(method, file, body) {
+  let res;
+  try {
+    res = await fetch(API + file, {
+      method,
+      cache: 'no-store',
+      headers: { Authorization: `Bearer ${key()}`, Accept: 'application/vnd.github+json' },
+      body: body && JSON.stringify(body),
+    });
+  } catch {
+    throw new Error('Couldn’t reach GitHub. Check your connection and try again.');
+  }
+  if (res.status === 401) localStorage.removeItem('riverside-key');
+  if (!res.ok) throw new Error(PROBLEMS[res.status] ?? `GitHub returned error ${res.status}. Try again in a minute.`);
+  return res.json();
+}
+
+const encode = value => toBase64(new TextEncoder().encode(JSON.stringify(value, null, 1) + '\n'));
+
+async function loadForEditing() {
+  const file = await github('GET', PRIVATE);
+  data = JSON.parse(new TextDecoder().decode(fromBase64(file.content)));
+  sha = file.sha;
+}
+
+async function loadForViewing() {
+  for (const url of [LIVE, 'visitor-data.json']) {
+    try {
+      const res = await fetch(url, { cache: 'no-cache' });
+      if (!res.ok) continue;
+      locked = await res.json();
+      const pin = localStorage.getItem('riverside-pin');
+      return void (pin && await openWith(pin));
+    } catch { /* try the next copy */ }
+  }
+  throw new Error('Couldn’t load the team’s data. Check your connection and reload the page.');
+}
+
+async function openWith(pin) {
+  try {
+    data = await unlock(locked, pin);
+    localStorage.setItem('riverside-pin', pin);
+    notice = undefined;
+  } catch {
+    localStorage.removeItem('riverside-pin');
+    notice = 'That PIN isn’t right. Ask the manager for the current one.';
+  }
+}
+
+// sha makes GitHub refuse the save if the file changed since the form was opened.
+async function save(message, change) {
+  const next = structuredClone(data);
+  change(next);
+  const res = await github('PUT', PRIVATE, { message, sha, content: encode(next) });
+  data = next;
+  sha = res.content.sha;
+  try {
+    const old = await github('GET', PUBLIC);
+    await github('PUT', PUBLIC, { message: 'Update visitor data', sha: old.sha, content: encode(await lock(forVisitors(data), data.team.pin)) });
+  } catch (e) {
+    throw new Error(`Your change is saved, but visitors still see the old version. Press the button again to retry. (${e.message})`);
+  }
+}
+
+// ---------- Formatting ----------
+
+const money = n => `${n < 0 ? '−' : ''}${data.team.currency ?? '$'}${Math.abs(n).toLocaleString('en', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
+const day = (d, year) => new Date(`${d}T12:00`).toLocaleDateString('en', { weekday: 'short', day: 'numeric', month: 'short', year: year ? 'numeric' : undefined });
+const today = () => new Date().toLocaleDateString('sv'); // Swedish dates are written YYYY-MM-DD
+const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const playerName = id => who(data.players.find(p => p.id === id));
+
+const shirt = number => html`<svg class="shirt" viewBox="0 0 48 44" aria-hidden="true"><path class="sleeve" d="M14 4 3 12l4 10 6-3zM34 4l11 8-4 10-6-3z"/><path class="front" d="M14 4l5-2q5 6 10 0l5 2 2 12v26H12V16z"/><text x="24" y="29">${number}</text></svg>`;
+
+// Photos are named by kit number inside a folder named after the season. If there is no photo, the shirt shows instead.
+const picture = p => html`${p.number != null && data.team.season && html`<img class="photo" src="photos/${encodeURIComponent(data.team.season)}/${p.number}.jpg" alt="" loading="lazy">`}${shirt(p.number)}`;
+
+const about = p => [p.name && p.number != null && `No. ${p.number}`, p.position].filter(Boolean).join(', ');
+
+const button = (label, form, extra = {}) => key()
+  ? html`<button data-form="${form}" data-id="${extra.id}" data-player="${extra.player}" class="${extra.id ? 'quiet' : ''}"${extra.about ? html` aria-label="${label} ${extra.about}"` : ''}>${label}</button>`
+  : '';
+
+const band = (title, text, action) => html`<div class="band"><div class="wrap"><h1>${title}</h1><p>${text}</p>${action}</div></div>`;
+
+const tally = (m, stat) => Object.entries(m.stats ?? {})
+  .filter(([, s]) => s[stat])
+  .map(([id, s]) => playerName(id) + (s[stat] > 1 ? ` (${s[stat]})` : ''))
+  .join(', ');
+
+const details = m => [day(m.date), m.time, m.venue, m.location].filter(Boolean).join(', ');
+
+const matchRow = m => html`<li>
+  <div><strong>${m.opponent}</strong><p>${details(m)}</p>
+  ${tally(m, 'g') && html`<p>Goals: ${tally(m, 'g')}</p>`}${tally(m, 'a') && html`<p>Assists: ${tally(m, 'a')}</p>`}</div>
+  ${isPlayed(m)
+    ? html`<p class="score"><b>${m.us}–${m.them}</b> ${m.us > m.them ? 'Won' : m.us < m.them ? 'Lost' : 'Drew'}</p>`
+    : m.date < today() ? html`<p class="owes">Score needed</p>` : ''}
+  ${button('Edit', 'matches', { id: m.id, about: `match against ${m.opponent}` })}</li>`;
+
+const owesCell = p => p.owes == null ? 'No fee set' : p.owes ? html`<span class="owes">${money(p.owes)}</span>` : html`<span class="paid">Paid</span>`;
+
+// ---------- Pages ----------
+
+const VIEWS = {
+  index() {
+    const next = upcoming(data.matches).find(m => m.date >= today());
+    const [last] = results(data.matches);
+    const r = record(data.matches);
+    const everyone = squad(data), players = everyone.filter(p => !p.past);
+    const owing = players.filter(p => p.owes);
+    const scorers = everyone.filter(p => p.goals).sort((a, b) => b.goals - a.goals).slice(0, 5);
+    return html`
+      <div class="band home"><div class="wrap">
+        <div>${next
+          ? html`<h1>Next up: ${next.opponent}</h1><p>${details(next)}</p>`
+          : html`<h1>No match scheduled</h1><p>The next match will show here once it’s added.</p>`}
+        ${last && html`<p class="last">Last result: Riverside ${last.us}–${last.them} ${last.opponent}</p>`}</div>
+        <img src="images/crest.png" alt="">
+      </div></div>
+      <div class="wrap">
+        <div class="columns">
+          <section><h2>Season so far</h2>
+            ${r.played ? html`<table><thead><tr><th>Played</th><th>Won</th><th>Drawn</th><th>Lost</th><th>Goals</th></tr></thead>
+              <tbody><tr class="big"><td>${r.played}</td><td>${r.won}</td><td>${r.drawn}</td><td>${r.lost}</td><td>${r.scored}–${r.conceded}</td></tr></tbody></table>`
+              : html`<p>No results yet.</p>`}
+            ${scorers.length ? html`<h3>Top scorers</h3><ol class="scorers">${scorers.map(p => html`<li>${who(p)} <b>${p.goals}</b></li>`)}</ol>` : ''}
+          </section>
+          <section><h2>Season fees</h2>
+            ${data.team.fee == null ? html`<p>The season fee hasn’t been set yet.</p>`
+              : html`<p>${players.length - owing.length} of ${count(players.length, 'player')} paid in full.${owing.length ? ` ${money(total(owing.map(p => ({ amount: p.owes }))))} still to come.` : ''}</p>
+                <progress max="${players.length}" value="${players.length - owing.length}" aria-label="Players paid in full"></progress>
+                <p><a href="payments.html">See who owes what</a></p>`}
+          </section>
+        </div>
+        <section><h2>The squad</h2><ul class="squad">${players.map(p => html`<li>${picture(p)}<strong>${who(p)}</strong><p>${about(p)}</p></li>`)}</ul></section>
+      </div>`;
+  },
+
+  players() {
+    const players = squad(data).filter(p => !p.past);
+    const past = squad(data).filter(p => p.past).sort((a, b) => (a.number ?? 100) - (b.number ?? 100));
+    return html`${band('Players', `${count(players.length, 'player')} in the squad`, button('Add player', 'players'))}
+      <div class="wrap"><table><thead><tr><th>Player</th><th class="num">Goals</th><th class="num">Assists</th>${key() && html`<th></th>`}</tr></thead>
+      <tbody>${players.map(p => html`<tr><td><div class="player">${picture(p)}<div><strong>${who(p)}</strong><p>${about(p)}</p></div></div></td>
+        <td class="num">${p.goals}</td><td class="num">${p.assists}</td>${key() && html`<td class="num">${button('Edit', 'players', { id: p.id, about: p.name })}</td>`}</tr>`)}</tbody></table>
+      ${past.length ? html`<section><h2>Past players</h2><p>Kit numbers are never reused, so these stay taken.</p>
+        ${!key() ? html`<p class="taken">${[...new Set(past.map(p => p.number))].filter(n => n != null).join(', ')}</p>` : html`<ul class="past">${past.map(p => html`<li><b>${p.number ?? '–'}</b><span>${p.name}</span>${button('Edit', 'players', { id: p.id, about: p.name })}</li>`)}</ul>`}</section>` : ''}</div>`;
+  },
+
+  matches() {
+    const r = record(data.matches), next = upcoming(data.matches), past = results(data.matches);
+    return html`${band('Matches', r.played ? `Played ${r.played}: won ${r.won}, drew ${r.drawn}, lost ${r.lost}` : 'No results yet', button('Add match', 'matches'))}
+      <div class="wrap">
+        <section><h2>Coming up</h2>${next.length ? html`<ul class="rows">${next.map(matchRow)}</ul>` : html`<p>Nothing scheduled.</p>`}</section>
+        <section><h2>Results</h2>${past.length ? html`<ul class="rows">${past.map(matchRow)}</ul>` : html`<p>Scores, scorers and assists show here after the first match.</p>`}</section>
+      </div>`;
+  },
+
+  payments() {
+    const players = squad(data).filter(p => !p.past), got = total(data.payments), spent = total(data.expenses);
+    return html`${band('Payments', data.team.fee == null ? 'The season fee hasn’t been set yet' : `Season fee: ${money(data.team.fee)} per player`,
+        html`${button('Record payment', 'payments')} ${button('Add expense', 'expenses')} ${button('Set season fee', 'team')}`)}
+      <div class="wrap">
+        <section><h2>Season fees</h2>
+          <table><thead><tr><th>Player</th><th class="num">Paid</th><th class="num">Owes</th>${key() && html`<th></th>`}</tr></thead>
+          <tbody>${players.map(p => html`<tr><td><strong>${who(p)}</strong></td><td class="num">${money(p.paid)}</td><td class="num">${owesCell(p)}</td>
+            ${key() && html`<td class="num">${p.owes !== 0 && button('Add payment', 'payments', { player: p.id, about: `from ${p.name}` })}</td>`}</tr>`)}</tbody></table></section>
+        <section><h2>Team fund</h2>
+          <dl class="fund"><div><dt>Collected</dt><dd>${money(got)}</dd></div><div><dt>Spent</dt><dd>${money(spent)}</dd></div><div><dt>Left</dt><dd>${money(total([{ amount: got }, { amount: -spent }]))}</dd></div></dl></section>
+        <div class="columns">
+          <section><h2>Payments received</h2>${data.payments.length ? html`<ul class="rows">${newestFirst(data.payments).map(x => html`<li>
+            <div><strong>${playerName(x.player)}</strong><p>${[day(x.date, true), x.note].filter(Boolean).join(', ')}</p></div><b>${money(x.amount)}</b>
+            ${button('Edit', 'payments', { id: x.id, about: `payment from ${playerName(x.player)}` })}</li>`)}</ul>` : html`<p>None yet.</p>`}</section>
+          <section><h2>Expenses</h2>${data.expenses.length ? html`<ul class="rows">${newestFirst(data.expenses).map(x => html`<li>
+            <div><strong>${x.what}</strong><p>${day(x.date, true)}</p></div><b>${money(x.amount)}</b>
+            ${button('Edit', 'expenses', { id: x.id, about: x.what })}</li>`)}</ul>` : html`<p>None yet.</p>`}</section>
+        </div>
+      </div>`;
+  },
+
+  team() {
+    const t = data.team;
+    const link = /^https?:\/\//.test(t.leagueUrl) && html`<a href="${t.leagueUrl}">${t.league || t.leagueUrl}</a>`;
+    const rows = [['Season', t.season], ['Home field', t.field], ['League', link || t.league], ['Contact', t.contact], ['How to pay', t.howToPay], ['Kit', t.kit], ['Notes', t.notes]];
+    return html`${band('Team info', 'Where we play, what we wear and how to reach us', button('Edit team info', 'team'))}
+      <div class="wrap"><dl class="info">${rows.filter(([, v]) => v || key()).map(([k, v]) => html`<div><dt>${k}</dt><dd>${v || 'Not added yet'}</dd></div>`)}</dl>
+      <img class="kit" src="images/kit.jpg" alt="The team’s two kits: white fading to black, and teal with black sleeves"></div>`;
+  },
+};
+
+const pinScreen = () => html`<form class="pin"><img src="images/crest.png" alt=""><h1>Enter the team PIN</h1>
+  <label>PIN<input name="pin" inputmode="numeric" autocomplete="off" required autofocus></label>
+  ${notice && html`<p class="error" role="alert">${notice}</p>`}<button>Open the site</button></form>`;
+
+function render() {
+  document.querySelector('header').innerHTML = html`<div class="wrap"><a class="brand" href="index.html"><img src="images/crest.png" alt="">Riverside United</a>
+    <nav aria-label="Main">${Object.entries(PAGES).map(([p, label]) => html`<a href="${p}.html"${p === page ? html` aria-current="page"` : ''}>${label}</a>`)}</nav></div>`;
+  document.querySelector('footer').innerHTML = html`<div class="wrap">${key()
+    ? html`<p>Signed in as manager, so you see names. Visitors see kit numbers only, and your changes reach them within about 5 minutes.</p><button class="quiet" data-sign-out>Sign out</button>`
+    : html`<button class="quiet" data-sign-in>Manager sign in</button>`}</div>`;
+  main.innerHTML = !data && locked ? pinScreen() : html`${notice && html`<p class="notice" role="alert">${notice}</p>`}${data && VIEWS[page]()}`;
+}
+
+// ---------- Forms ----------
+
+const FORMS = {
+  players: { one: 'player', problem: (item, id) => numberProblem(data.players, item, id), fields: () => [
+    { name: 'name', label: 'Name', required: true },
+    { name: 'number', label: 'Shirt number', type: 'number', min: 0, max: 99 },
+    { name: 'position', label: 'Position', options: ['', 'Goalkeeper', 'Defender', 'Defender / Midfielder', 'Defender / Forward', 'Midfielder', 'Midfielder / Forward', 'Forward'].map(x => [x, x]) },
+    { name: 'past', label: 'Status', options: [['', 'Current player'], ['yes', 'Past player (keeps their number)']] },
+  ] },
+  matches: { one: 'match', problem: matchProblem, fields: () => [
+    { name: 'opponent', label: 'Opponent', required: true },
+    { name: 'date', label: 'Date', type: 'date', required: true },
+    { name: 'time', label: 'Kick-off', type: 'time' },
+    { name: 'venue', label: 'Home or away', options: ['', 'Home', 'Away'].map(x => [x, x]) },
+    { name: 'location', label: 'Field' },
+    { name: 'us', label: 'Riverside score', type: 'number', min: 0, max: 99 },
+    { name: 'them', label: 'Opponent score', type: 'number', min: 0, max: 99 },
+    { name: 'stats', label: 'Goals and assists', type: 'stats' },
+  ] },
+  payments: { one: 'payment', fields: () => [
+    { name: 'player', label: 'Player', required: true, options: [['', ''], ...squad(data).sort((a, b) => !!a.past - !!b.past).map(p => [p.id, p.name + (p.past ? ' (past player)' : '')])] },
+    { name: 'amount', label: 'Amount', type: 'number', min: 0.01, step: 0.01, required: true },
+    { name: 'date', label: 'Date', type: 'date', required: true },
+    { name: 'note', label: 'Note (only you see this)' },
+  ] },
+  expenses: { one: 'expense', fields: () => [
+    { name: 'what', label: 'What it was for', required: true },
+    { name: 'amount', label: 'Amount', type: 'number', min: 0.01, step: 0.01, required: true },
+    { name: 'date', label: 'Date', type: 'date', required: true },
+  ] },
+  team: { one: 'team info', fields: () => [
+    { name: 'pin', label: 'Visitor PIN (changing it makes everyone enter the new one)', required: true },
+    { name: 'season', label: 'Season (also the name of its photo folder)' },
+    { name: 'fee', label: 'Season fee per player', type: 'number', min: 0, step: 0.01 },
+    { name: 'currency', label: 'Currency symbol', required: true },
+    { name: 'field', label: 'Home field' },
+    { name: 'league', label: 'League' },
+    { name: 'leagueUrl', label: 'League website', type: 'url' },
+    { name: 'contact', label: 'Contact (everyone with the PIN sees this)' },
+    { name: 'howToPay', label: 'How to pay (everyone with the PIN sees this)', type: 'textarea' },
+    { name: 'kit', label: 'Kit', type: 'textarea' },
+    { name: 'notes', label: 'Notes', type: 'textarea' },
+  ] },
+};
+
+function fieldHtml(f, value) {
+  if (f.type === 'stats') return html`<fieldset><legend>${f.label}</legend>${squad(data).filter(p => !p.past || value?.[p.id]).map(p => html`<div class="stat"><span>${p.name}</span>
+    ${[['g', 'Goals'], ['a', 'Assists']].map(([s, label]) => html`<label>${label} <input type="number" min="0" max="99" inputmode="numeric" name="${s}:${p.id}" value="${value?.[p.id]?.[s]}" aria-label="${label}, ${p.name}"></label>`)}</div>`)}</fieldset>`;
+  const required = f.required ? html` required` : '';
+  const control = f.options
+    ? html`<select name="${f.name}"${required}>${f.options.map(([v, label]) => html`<option value="${v}"${v === (value ?? '') ? html` selected` : ''}>${label}</option>`)}</select>`
+    : f.type === 'textarea' ? html`<textarea name="${f.name}" rows="3">${value}</textarea>`
+    : html`<input name="${f.name}" type="${f.type ?? 'text'}" value="${value}"${required}${f.type === 'number' ? html` min="${f.min}" max="${f.max}" step="${f.step ?? 1}"` : ''}>`;
+  return html`<label>${f.label}${control}</label>`;
+}
+
+function readForm(form, fields) {
+  const item = {};
+  for (const f of fields) {
+    if (f.type === 'stats') {
+      for (const { id } of data.players) {
+        const g = Number(form.elements[`g:${id}`]?.value), a = Number(form.elements[`a:${id}`]?.value);
+        if (g || a) (item.stats ??= {})[id] = { g, a };
+      }
+    } else {
+      const value = form.elements[f.name].value.trim();
+      if (value !== '') item[f.name] = f.type === 'number' ? Number(value) : value;
+    }
+  }
+  return item;
+}
+
+function showDialog(title, body, submitLabel, onSubmit, onDelete) {
+  dialog.innerHTML = html`<form><h2 id="form-title">${title}</h2>${body}<p class="error" role="alert"></p>
+    <div class="actions"><button>${submitLabel}</button><button type="button" class="quiet" data-close>Cancel</button>
+    ${onDelete && html`<button type="button" class="quiet delete">Delete</button>`}</div></form>`;
+  const form = dialog.querySelector('form');
+  const run = async work => {
+    const buttons = form.querySelectorAll('button');
+    buttons.forEach(b => b.disabled = true);
+    form.querySelector('.error').textContent = '';
+    try {
+      await work();
+      notice = undefined;
+      dialog.close();
+      render();
+    } catch (e) {
+      form.querySelector('.error').textContent = e.message;
+      buttons.forEach(b => b.disabled = false);
+    }
+  };
+  form.addEventListener('submit', e => { e.preventDefault(); run(() => onSubmit(form)); });
+  form.querySelector('.delete')?.addEventListener('click', () => confirm(onDelete.warning ?? 'Delete this for good?') && run(onDelete));
+  dialog.showModal();
+}
+
+async function openForm({ form: kind, id, player }) {
+  await loadForEditing();
+  const { one, fields, problem } = FORMS[kind];
+  const old = kind === 'team' ? data.team : data[kind].find(x => x.id === id);
+  const itemId = id ?? crypto.randomUUID(); // fixed now, so pressing Save twice can't add it twice
+  if (id && !old) throw new Error(`That ${one} was already deleted.`);
+  const start = old ?? { date: kind === 'matches' ? undefined : today(), player, amount: player && squad(data).find(p => p.id === player).owes };
+  const shown = fields();
+
+  showDialog(old ? `Edit ${one}` : `Add ${one}`, shown.map(f => fieldHtml(f, start[f.name])), 'Save', async form => {
+    const item = readForm(form, shown);
+    const wrong = problem?.(item, itemId);
+    if (wrong) throw new Error(wrong);
+    await save(`${old ? 'Edit' : 'Add'} ${one}`, next => {
+      if (kind === 'team') return void (next.team = item);
+      const i = next[kind].findIndex(x => x.id === itemId);
+      next[kind][i < 0 ? next[kind].length : i] = { id: itemId, ...item };
+    });
+  }, old && kind !== 'team' && Object.assign(async () => {
+    if (kind === 'players' && playerInUse(data, id)) throw new Error(`${old.name} has payments, goals or assists recorded, so deleting them would change the team’s totals. Set their status to Past player instead.`);
+    await save(`Delete ${one}`, next => { next[kind] = next[kind].filter(x => x.id !== id); });
+  }, kind === 'players' && { warning: `Delete ${old.name} for good? This also frees their kit number. To keep the number taken, cancel and set their status to Past player.` }));
+}
+
+function openSignIn() {
+  showDialog('Manager sign in', html`<p>Paste your access key. This device stays signed in until you sign out.</p>
+    <input class="hidden" name="username" autocomplete="username" value="Riverside United manager" tabindex="-1" aria-hidden="true" readonly>
+    <label>Access key<input name="key" type="password" autocomplete="current-password" required></label>
+    <details><summary>I don’t have a key</summary><ol>
+      <li><a href="${NEW_KEY}" target="_blank" rel="noopener">Create one on GitHub</a>.</li>
+      <li>Under Repository access, choose “Only select repositories” and pick both riverside-united and riverside-united-data.</li>
+      <li>Under Permissions, check that Contents is set to “Read and write”.</li>
+      <li>Generate the key, copy it and paste it here. Let your browser save it as a password.</li></ol></details>`,
+  'Sign in', async form => {
+    localStorage.setItem('riverside-key', form.elements.key.value.trim());
+    try { await loadForEditing(); } catch (e) { localStorage.removeItem('riverside-key'); throw e; }
+  });
+}
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if ('close' in b.dataset) dialog.close();
+  if ('signIn' in b.dataset) openSignIn();
+  if ('signOut' in b.dataset) { localStorage.removeItem('riverside-key'); location.reload(); }
+  if (b.dataset.form) {
+    b.disabled = true;
+    try { await openForm(b.dataset); } catch (err) { notice = err.message; render(); scrollTo(0, 0); }
+    b.disabled = false;
+  }
+});
+
+main.addEventListener('submit', async e => {
+  e.preventDefault();
+  e.target.querySelector('button').disabled = true;
+  await openWith(e.target.elements.pin.value.trim());
+  render();
+});
+
+// Drop any image whose file is missing; for a player that reveals the shirt.
+document.addEventListener('error', e => e.target.matches?.('img') && e.target.remove(), true);
+
+// ---------- Start ----------
+
+render();
+try {
+  if (key()) await loadForEditing().catch(e => { notice = e.message; });
+  if (!data) await loadForViewing();
+} catch (e) {
+  notice = e.message;
+}
+render();

@@ -1,0 +1,72 @@
+// Run with: node --test
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { total, upcoming, results, record, squad, matchProblem, playerInUse, numberProblem, forVisitors, who } from './stats.js';
+import { lock, unlock } from './lock.js';
+
+const data = {
+  team: { fee: 100 },
+  players: [{ id: 'b', name: 'Bo' }, { id: 'a', name: 'Al' }, { id: 'c', name: 'Cy' }],
+  matches: [
+    { date: '2026-03-01', us: 3, them: 1, stats: { a: { g: 2 }, b: { g: 1, a: 2 } } },
+    { date: '2026-03-08', us: 0, them: 0 },
+    { date: '2026-03-15', us: 1, them: 2, stats: { a: { g: 1 } } },
+    { date: '2026-04-05', time: '19:00' },
+    { date: '2026-04-05', time: '09:00' },
+  ],
+  payments: [{ player: 'a', amount: 33.33 }, { player: 'a', amount: 33.33 }, { player: 'a', amount: 33.34 }, { player: 'b', amount: 120 }],
+};
+
+test('money adds up exactly', () => assert.equal(total([{ amount: 0.1 }, { amount: 0.2 }]), 0.3));
+
+test('record counts only matches with a score, including 0-0', () =>
+  assert.deepEqual(record(data.matches), { played: 3, won: 1, drawn: 1, lost: 1, scored: 4, conceded: 3 }));
+
+test('match order', () => {
+  assert.deepEqual(upcoming(data.matches).map(m => m.time), ['09:00', '19:00']);
+  assert.deepEqual(results(data.matches).map(m => m.date), ['2026-03-15', '2026-03-08', '2026-03-01']);
+});
+
+test('squad totals', () => {
+  const [al, bo, cy] = squad(data);
+  assert.deepEqual([al.goals, al.paid, al.owes], [3, 100, 0]);
+  assert.deepEqual([bo.goals, bo.assists, bo.owes], [1, 2, 0]);
+  assert.deepEqual([cy.paid, cy.owes], [0, 100]);
+  assert.equal(squad({ ...data, team: {} })[2].owes, null);
+});
+
+test('match checks', () => {
+  assert.equal(matchProblem({}), undefined);
+  assert.equal(matchProblem({ us: 0, them: 0 }), undefined);
+  assert.equal(matchProblem({ us: 2, them: 0, stats: { a: { g: 1 } } }), undefined);
+  assert.match(matchProblem({ us: 2 }), /both scores/);
+  assert.match(matchProblem({ stats: { a: { g: 1 } } }), /score before/);
+  assert.match(matchProblem({ us: 1, them: 0, stats: { a: { g: 2 } } }), /2 goals/);
+});
+
+test('players with history are in use', () => {
+  assert.equal(playerInUse(data, 'a'), true);
+  assert.equal(playerInUse(data, 'c'), false);
+});
+
+test('kit numbers are never reused, even from past players', () => {
+  const players = [{ id: 'a', name: 'Al', number: 11 }, { id: 'b', name: 'Bo', number: 0, past: 'yes' }, { id: 'c', name: 'Cy', number: 15, past: 'yes' }, { id: 'd', name: 'Di', number: 15, past: 'yes' }];
+  assert.match(numberProblem(players, { number: 11 }, 'new'), /belongs to Al/);
+  assert.match(numberProblem(players, { number: 0 }, 'new'), /Bo, a past player/);
+  assert.equal(numberProblem(players, { number: 12 }, 'new'), undefined);
+  assert.equal(numberProblem(players, {}, 'new'), undefined);
+  assert.equal(numberProblem(players, { number: 11 }, 'a'), undefined);
+  assert.equal(numberProblem(players, { number: 15 }, 'd'), undefined); // an old clash can still be edited
+});
+
+test('the visitor copy has no names, notes or PIN, and opens only with the PIN', async () => {
+  const full = { ...data, team: { fee: 100, pin: '2468' }, players: [{ id: 'a', name: 'Al Secret', number: 11 }, { id: 'b', name: 'Bo Secret' }], payments: [{ player: 'a', amount: 5, note: 'from Al Secret' }] };
+  const copy = forVisitors(full);
+  assert.doesNotMatch(JSON.stringify(copy), /Secret|2468/);
+  assert.deepEqual(copy.players.map(who), ['No. 11', 'No number yet']);
+  assert.deepEqual(squad({ ...copy, players: [{ id: 'x' }, { id: 'y', number: 9 }, { id: 'z', number: 0 }] }).map(p => p.id), ['z', 'y', 'x']);
+  assert.equal(full.players[0].name, 'Al Secret');
+  const file = await lock(copy, '2468');
+  assert.deepEqual(await unlock(file, '2468'), JSON.parse(JSON.stringify(copy)));
+  await assert.rejects(unlock(file, '2469'));
+});
