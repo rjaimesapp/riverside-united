@@ -8,7 +8,7 @@ const PUBLIC = 'riverside-united/contents/visitor-data.json'; // no names, encry
 const LIVE = `https://raw.githubusercontent.com/${OWNER}/riverside-united/main/visitor-data.json`;
 const NEW_KEY = `https://github.com/settings/personal-access-tokens/new?name=Riverside+United+site&target_name=${OWNER}&expires_in=365&contents=write`;
 
-const PAGES = { index: 'Home', players: 'Players', matches: 'Matches', payments: 'Payments', team: 'Team info' };
+const PAGES = { index: 'Home', players: 'Players', matches: 'Matches', payments: 'Payments', rules: 'Rules', team: 'Team' };
 const page = document.body.dataset.page;
 const main = document.querySelector('main');
 const dialog = document.querySelector('dialog');
@@ -213,6 +213,9 @@ const VIEWS = {
         </div>
       </div>`;
   },
+
+  // The rules text lives in rules.html.
+  rules: () => html`${band('League rules', '2027 Greater Taipei Adult Football League')}<div class="wrap">${new Safe(document.querySelector('#rules').innerHTML)}</div>`,
 
   team() {
     const t = data.team;
