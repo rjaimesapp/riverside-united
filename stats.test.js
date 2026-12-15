@@ -61,14 +61,12 @@ test('kit numbers are never reused, even from past players', () => {
   assert.equal(numberProblem(players, { number: 15 }, 'd'), undefined); // an old clash can still be edited
 });
 
-test('the visitor copy names only people who paid, has no notes or PIN, and opens only with the PIN', async () => {
-  const full = { ...data, team: { fee: 100, pin: '2468' }, players: [{ id: 'a', name: 'Al Secret', number: 11 }, { id: 'b', name: 'Bo Secret' }], payments: [{ player: 'a', amount: 5, note: 'private' }] };
+test('the visitor copy hides past players’ names, notes and the PIN, and opens only with the PIN', async () => {
+  const full = { ...data, team: { fee: 100, pin: '2468' }, players: [{ id: 'a', name: 'Al Secret', number: 11 }, { id: 'b', name: 'Bo Secret', preferred: 'Bobo', number: 6, past: 'yes' }, { id: 'c', name: 'Cy Long', preferred: 'Cy' }], payments: [{ player: 'a', amount: 5, note: 'private' }] };
   const copy = forVisitors(full);
-  assert.doesNotMatch(JSON.stringify(copy), /Bo Secret|private|2468/);
-  assert.doesNotMatch(JSON.stringify(copy.players), /Secret/);
-  assert.equal(copy.payments[0].name, 'Al Secret');
-  assert.deepEqual(copy.players.map(who), ['No. 11', 'No number yet']);
-  assert.deepEqual(squad({ ...copy, players: [{ id: 'x' }, { id: 'y', number: 9 }, { id: 'z', number: 0 }] }).map(p => p.id), ['z', 'y', 'x']);
+  assert.doesNotMatch(JSON.stringify(copy), /Bo Secret|Bobo|private|2468/);
+  assert.deepEqual(copy.players.map(who), ['Al Secret', 'No. 6', 'Cy']);
+  assert.deepEqual(squad(copy).map(who), ['Al Secret', 'Cy', 'No. 6']);
   assert.equal(full.players[0].name, 'Al Secret');
   const file = await lock(copy, '2468');
   assert.deepEqual(await unlock(file, '2468'), JSON.parse(JSON.stringify(copy)));

@@ -112,7 +112,7 @@ const shirt = number => html`<svg class="shirt" viewBox="0 0 48 44" aria-hidden=
 // Photos are named by player id (not name, the files are public) inside a folder named after the season. If there is no photo, the shirt shows instead.
 const picture = p => html`${data.team.season && html`<img class="photo" src="photos/${encodeURIComponent(data.team.season)}/${p.id}.jpg" alt="" loading="lazy">`}${shirt(p.number)}`;
 
-const about = p => [p.role, p.name && p.number != null && `No. ${p.number}`, p.position].filter(Boolean).join(', ');
+const about = p => [p.role, p.preferred && p.name, p.name && p.number != null && `No. ${p.number}`, p.position].filter(Boolean).join(', ');
 
 const kits = html`<img class="kit" src="images/kit.jpg" alt="The team’s two kits: white fading to black, and green with black sleeves">`;
 
@@ -193,7 +193,7 @@ const VIEWS = {
         <section><h2>League table</h2>
           <table class="league"><thead><tr><th>Place</th><th>Team</th><th class="num">Played</th><th class="num">Goal diff.</th><th class="num">Points</th></tr></thead>
           <tbody>${table.map(t => html`<tr class="${t.name === US ? 'us' : ''}"><td>${started ? t.place : '–'}</td><td>${t.name}</td><td class="num">${t.played}</td><td class="num">${t.diff}</td><td class="num"><b>${t.points}</b></td></tr>`)}</tbody></table>
-          <p class="lead">Calculated from the results on this page. A win is 3 points and a draw is 1.</p></section>
+          <p class="lead">Calculated from the results on this page. A win is 3 points and a draw is 1.${table.length < 6 && ' The teams in our division aren’t confirmed yet.'}</p></section>
         <section><h2>Coming up</h2>${next.length ? html`<ul class="rows">${next.map(matchRow)}</ul>` : html`<p>Nothing scheduled.</p>`}</section>
         <section><h2>Results</h2>${past.length ? html`<ul class="rows">${past.map(matchRow)}</ul>` : html`<p>Scores, scorers and assists show here after the first match.</p>`}</section>
         ${data.others.length ? html`<section><h2>Other teams’ results</h2><ul class="rows">${newestFirst(data.others).map(g => html`<li>
@@ -213,7 +213,7 @@ const VIEWS = {
             ${button('Add payment', 'payments', { player: p.id, about: `from ${p.name}` })}</li>`)}</ul>` : html`<p>${data.team.fee == null ? 'The season fee hasn’t been set yet.' : 'Everyone has paid.'}</p>`}
           ${data.team.newKits && html`<p class="lead"><strong>New kits:</strong> ${data.team.newKits}</p>${kits}`}</section>
         <section><h2>Payments made</h2>${data.payments.length ? html`<ul class="rows">${newestFirst(data.payments).map(x => html`<li>
-            <div><strong>${x.name ?? playerName(x.player)}</strong><p>${[day(x.date, true), x.for, x.note].filter(Boolean).join(', ')}</p></div><b>${money(x.amount)}</b>
+            <div><strong>${playerName(x.player)}</strong><p>${[day(x.date, true), x.for, x.note].filter(Boolean).join(', ')}</p></div><b>${money(x.amount)}</b>
             ${button('Edit', 'payments', { id: x.id, about: `payment from ${playerName(x.player)}` })}</li>`)}</ul>` : html`<p>None yet.</p>`}</section>
         <section><h2>Paid by the captain</h2><ul class="rows">
           ${newestFirst(data.expenses).map(x => html`<li><div><strong>${x.what}</strong>${key() && html`<p>${money(x.amount)}, ${day(x.date, true)}</p>`}</div><span class="paid">Paid</span>
@@ -260,7 +260,7 @@ function render() {
   document.querySelector('header').innerHTML = html`<div class="wrap"><a class="brand" href="index.html"><img src="images/crest.png" alt="">Riverside United</a>
     <nav aria-label="Main">${Object.entries(PAGES).map(([p, label]) => html`<a href="${p}.html"${page.startsWith(p) ? html` aria-current="page"` : ''}>${label}</a>`)}</nav></div>`;
   document.querySelector('footer').innerHTML = html`<div class="wrap">${key()
-    ? html`<p>Signed in as captain, so you see names. Visitors see names only under Payments made, and your changes reach them within about 5 minutes.</p><button class="quiet" data-sign-out>Sign out</button>`
+    ? html`<p>Signed in as captain, so you also see past players’ names. Visitors don’t. Your changes reach them within about 5 minutes.</p><button class="quiet" data-sign-out>Sign out</button>`
     : html`<button class="quiet" data-sign-in>Captain sign in</button>`}</div>`;
   main.innerHTML = !data && locked ? pinScreen() : html`${notice && html`<p class="notice" role="alert">${notice}</p>`}${data && VIEWS[page]()}`;
 }
@@ -269,7 +269,8 @@ function render() {
 
 const FORMS = {
   players: { one: 'player', problem: (item, id) => numberProblem(data.players, item, id), fields: () => [
-    { name: 'name', label: 'Name', required: true },
+    { name: 'name', label: 'Full name', required: true },
+    { name: 'preferred', label: 'Preferred name (shown instead of the full name)' },
     { name: 'number', label: 'Shirt number', type: 'number', min: 0, max: 99 },
     { name: 'position', label: 'Position', options: ['', 'Goalkeeper', 'Defender', 'Defender / Midfielder', 'Defender / Forward', 'Midfielder', 'Midfielder / Forward', 'Forward'].map(x => [x, x]) },
     { name: 'role', label: 'Role', options: ['', ...Object.keys(ROLES)].map(x => [x, x]) },
@@ -297,7 +298,7 @@ const FORMS = {
     ];
   } },
   payments: { one: 'payment', fields: () => [
-    { name: 'player', label: 'Player', required: true, options: [['', ''], ...squad(data).sort((a, b) => !!a.past - !!b.past).map(p => [p.id, p.name + (p.past ? ' (past player)' : '')])] },
+    { name: 'player', label: 'Player', required: true, options: [['', ''], ...squad(data).sort((a, b) => !!a.past - !!b.past).map(p => [p.id, who(p) + (p.past ? ' (past player)' : '')])] },
     { name: 'for', label: 'For', options: [['', 'Season fee'], ['White kit', 'White kit'], ['Green kit', 'Green kit']] },
     { name: 'amount', label: 'Amount', type: 'number', min: 0.01, step: 0.01, required: true },
     { name: 'date', label: 'Date', type: 'date', required: true },
@@ -329,8 +330,8 @@ const FORMS = {
 };
 
 function fieldHtml(f, value) {
-  if (f.type === 'stats') return html`<fieldset><legend>${f.label}</legend>${squad(data).filter(p => !p.past || value?.[p.id]).map(p => html`<div class="stat"><span>${p.name}</span>
-    ${[['g', 'Goals'], ['a', 'Assists']].map(([s, label]) => html`<label>${label} <input type="number" min="0" max="99" inputmode="numeric" name="${s}:${p.id}" value="${value?.[p.id]?.[s]}" aria-label="${label}, ${p.name}"></label>`)}</div>`)}</fieldset>`;
+  if (f.type === 'stats') return html`<fieldset><legend>${f.label}</legend>${squad(data).filter(p => !p.past || value?.[p.id]).map(p => html`<div class="stat"><span>${who(p)}</span>
+    ${[['g', 'Goals'], ['a', 'Assists']].map(([s, label]) => html`<label>${label} <input type="number" min="0" max="99" inputmode="numeric" name="${s}:${p.id}" value="${value?.[p.id]?.[s]}" aria-label="${label}, ${who(p)}"></label>`)}</div>`)}</fieldset>`;
   const required = f.required ? html` required` : '';
   const control = f.options
     ? html`<select name="${f.name}"${required}>${f.options.map(([v, label]) => html`<option value="${v}"${v === (value ?? '') ? html` selected` : ''}>${label}</option>`)}</select>`

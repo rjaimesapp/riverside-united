@@ -22,8 +22,8 @@ export function record(matches) {
   return r;
 }
 
-// Visitors get players without names, so they go by kit number.
-export const who = p => p.name ?? (p.number == null ? 'No number yet' : `No. ${p.number}`);
+// Visitors get past players without names, so those go by kit number.
+export const who = p => p.preferred ?? p.name ?? (p.number == null ? 'No number yet' : `No. ${p.number}`);
 
 // owes is null until a season fee is set, so nobody shows as paid up by accident.
 export function squad({ team, players, matches, payments }) {
@@ -37,7 +37,7 @@ export function squad({ team, players, matches, payments }) {
       paid,
       owes: team.fee == null ? null : Math.max(0, cents(team.fee) - cents(paid)) / 100,
     };
-  }).sort((a, b) => a.name && b.name ? a.name.localeCompare(b.name) : (a.number ?? 100) - (b.number ?? 100));
+  }).sort((a, b) => who(a).localeCompare(who(b), 'en', { numeric: true }));
 }
 
 // Returns what is wrong with a match, or undefined if it can be saved.
@@ -61,12 +61,12 @@ export function numberProblem(players, item, id) {
   if (owner) return `Number ${item.number} belongs to ${owner.name}${owner.past ? ', a past player' : ''}. Pick another number.`;
 }
 
-// What the public file may hold: no PIN, no payment notes, and player names only on the payments they made.
+// What the public file may hold: no PIN, no payment notes and no past players' names.
 export const forVisitors = data => ({
   ...data,
   team: { ...data.team, pin: undefined },
-  players: data.players.map(({ name, ...rest }) => rest),
-  payments: data.payments.map(({ note, ...rest }) => ({ ...rest, name: data.players.find(p => p.id === rest.player)?.name })),
+  players: data.players.map(({ name, preferred, ...rest }) => rest.past ? rest : { ...rest, name, preferred }),
+  payments: data.payments.map(({ note, ...rest }) => rest),
 });
 
 export const US = 'Riverside United';
