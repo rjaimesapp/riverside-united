@@ -1,6 +1,6 @@
-import { total, isPlayed, upcoming, results, newestFirst, record, squad, who, matchProblem, numberProblem, openNumbers, playerInUse, forVisitors, US, leagueTeams, standings } from './stats.js?v=f19534b5';
-import { lock, unlock, toBase64, fromBase64 } from './lock.js?v=f19534b5';
-import { startSigning } from './sign.js?v=f19534b5';
+import { total, isPlayed, upcoming, results, newestFirst, record, squad, who, matchProblem, numberProblem, openNumbers, playerInUse, forVisitors, US, leagueTeams, standings } from './stats.js?v=41f156d6';
+import { lock, unlock, toBase64, fromBase64 } from './lock.js?v=41f156d6';
+import { startSigning } from './sign.js?v=41f156d6';
 
 const OWNER = 'rjaimesapp';
 const API = `https://api.github.com/repos/${OWNER}/`;
@@ -135,10 +135,10 @@ const tally = (m, stat) => Object.entries(m.stats ?? {})
   .map(([id, s]) => playerName(id) + (s[stat] > 1 ? ` (${s[stat]})` : ''))
   .join(', ');
 
-const details = m => [day(m.date), m.time, m.venue, m.location].filter(Boolean).join(', ');
+const details = m => [day(m.date), m.time, m.location, m.kit && `${m.kit} kit`].filter(Boolean).join(', ');
 
 const matchRow = m => html`<li>
-  <div><strong>${m.opponent}</strong><p>${details(m)}</p>
+  <div><strong>${m.opponent}</strong><p>${details(m)}</p>${m.note && html`<p>${m.note}</p>`}
   ${key() && isPlayed(m) && !leagueTeams(data.team).includes(m.opponent) && html`<p class="owes">Not counted in the league table, because the opponent isn’t on the team list.</p>`}
   ${tally(m, 'g') && html`<p>Goals: ${tally(m, 'g')}</p>`}${tally(m, 'a') && html`<p>Assists: ${tally(m, 'a')}</p>`}</div>
   ${isPlayed(m)
@@ -159,7 +159,7 @@ const VIEWS = {
     return html`
       <div class="band home"><div class="wrap">
         <div>${next
-          ? html`<h1>Next up: ${next.opponent}</h1><p>${details(next)}</p>`
+          ? html`<h1>Next up: ${next.opponent}</h1><p>${details(next)}</p>${next.note && html`<p>${next.note}</p>`}`
           : html`<h1>No match scheduled</h1><p>The next match will show here once it’s added.</p>`}
         ${last && html`<p class="last">Last result: Riverside ${last.us}–${last.them} ${last.opponent}</p>`}</div>
         <img src="images/crest.png" alt="">
@@ -198,7 +198,7 @@ const VIEWS = {
   matches() {
     const r = record(data.matches), next = upcoming(data.matches), past = results(data.matches);
     const table = standings(data), started = table.some(t => t.played);
-    return html`${band('Matches', r.played ? `Played ${r.played}: won ${r.won}, drew ${r.drawn}, lost ${r.lost}` : 'No results yet', html`${button('Add match', 'matches')} ${button('Add other teams’ result', 'others')}`)}
+    return html`${band('Matches', r.played ? `Played ${r.played}: won ${r.won}, drew ${r.drawn}, lost ${r.lost}` : 'No results yet', html`${button('Add match', 'matches')} ${button('Add other teams’ match', 'others')}`)}
       <div class="wrap">
         <section><h2>League table</h2>
           <table class="league"><thead><tr><th>Place</th><th>Team</th><th class="num">Played</th><th class="num">Goal diff.</th><th class="num">Points</th></tr></thead>
@@ -206,8 +206,8 @@ const VIEWS = {
           <p class="lead">Calculated from the results on this page. A win is 3 points and a draw is 1.${table.length < 6 && ' The teams in our division aren’t confirmed yet.'}</p></section>
         <section><h2>Coming up</h2>${next.length ? html`<ul class="rows">${next.map(matchRow)}</ul>` : html`<p>Nothing scheduled.</p>`}</section>
         <section><h2>Results</h2>${past.length ? html`<ul class="rows">${past.map(matchRow)}</ul>` : html`<p>Scores, scorers and assists show here after the first match.</p>`}</section>
-        ${data.others.length ? html`<section><h2>Other teams’ results</h2><ul class="rows">${newestFirst(data.others).map(g => html`<li>
-          <div><strong>${g.home} ${g.us}–${g.them} ${g.away}</strong><p>${day(g.date)}</p></div>
+        ${data.others.length ? html`<section><h2>Other teams’ matches</h2><ul class="rows">${newestFirst(data.others).reverse().map(g => html`<li>
+          <div><strong>${g.home} ${isPlayed(g) ? `${g.us}–${g.them}` : 'v'} ${g.away}</strong><p>${[day(g.date), g.time].filter(Boolean).join(', ')}</p></div>
           ${button('Edit', 'others', { id: g.id, about: `${g.home} against ${g.away}` })}</li>`)}</ul></section>` : ''}
       </div>`;
   },
@@ -317,20 +317,22 @@ const FORMS = {
     { name: 'opponent', label: 'Opponent', required: true, suggest: leagueTeams(data.team).slice(1) },
     { name: 'date', label: 'Date', type: 'date', required: true },
     { name: 'time', label: 'Kick-off', type: 'time' },
-    { name: 'venue', label: 'Home or away', options: ['', 'Home', 'Away'].map(x => [x, x]) },
     { name: 'location', label: 'Field' },
+    { name: 'kit', label: 'Our kit', options: ['', 'Green', 'White'].map(x => [x, x]) },
+    { name: 'note', label: 'Note' },
     { name: 'us', label: 'Riverside score', type: 'number', min: 0, max: 99 },
     { name: 'them', label: 'Opponent score', type: 'number', min: 0, max: 99 },
     { name: 'stats', label: 'Goals and assists', type: 'stats' },
   ] },
-  others: { one: 'other teams’ result', problem: g => g.home === g.away ? 'Pick two different teams.' : undefined, fields: () => {
+  others: { one: 'other teams’ match', problem: g => g.home === g.away ? 'Pick two different teams.' : matchProblem(g), fields: () => {
     const options = ['', ...leagueTeams(data.team).slice(1)].map(x => [x, x]);
     return [
       { name: 'home', label: 'First team', required: true, options },
-      { name: 'us', label: 'First team’s score', type: 'number', min: 0, max: 99, required: true },
+      { name: 'us', label: 'First team’s score', type: 'number', min: 0, max: 99 },
       { name: 'away', label: 'Second team', required: true, options },
-      { name: 'them', label: 'Second team’s score', type: 'number', min: 0, max: 99, required: true },
+      { name: 'them', label: 'Second team’s score', type: 'number', min: 0, max: 99 },
       { name: 'date', label: 'Date', type: 'date', required: true },
+      { name: 'time', label: 'Kick-off', type: 'time' },
     ];
   } },
   payments: { one: 'payment', fields: () => [
