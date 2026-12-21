@@ -108,3 +108,31 @@ export function standings({ team, matches, others }) {
   rows.sort(order);
   return rows.map(r => ({ ...r, place: rows.findIndex(x => order(x, r) === 0) + 1 }));
 }
+
+const ordinal = n => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
+
+// Where one result of our next match would put us, before the other results that day.
+// Lines like "Win by 2 or more: 1st", merging margins that end in the same place.
+export function stakes(data, match) {
+  const after = (us, them) => {
+    const table = standings({ ...data, matches: data.matches.map(m => m === match ? { ...m, us, them } : m) });
+    const me = table.find(r => r.name === US);
+    return `${table.filter(r => r.place === me.place).length > 1 ? 'joint ' : ''}${ordinal(me.place)}`;
+  };
+  const MAX = 5;
+  const lines = [];
+  const group = (word, margins, result) => {
+    for (let i = 0; i < margins.length;) {
+      let j = i;
+      while (j + 1 < margins.length && result(margins[j + 1]) === result(margins[i])) j++;
+      const lo = Math.min(margins[i], margins[j]), hi = Math.max(margins[i], margins[j]);
+      const label = hi === MAX ? (lo === 1 ? word : `${word} by ${lo} or more`) : lo === hi ? `${word} by ${lo}` : `${word} by ${lo} to ${hi}`;
+      lines.push(`${label}: ${result(margins[i])}`);
+      i = j + 1;
+    }
+  };
+  group('Win', [5, 4, 3, 2, 1], k => after(k, 0));
+  lines.push(`Draw: ${after(0, 0)}`);
+  group('Lose', [1, 2, 3, 4, 5], k => after(0, k));
+  return lines;
+}

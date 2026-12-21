@@ -1,7 +1,7 @@
 // Run with: node --test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { total, upcoming, results, record, squad, matchProblem, playerInUse, numberProblem, forVisitors, who, standings, openNumbers, arrival } from './stats.js';
+import { total, upcoming, results, record, squad, matchProblem, playerInUse, numberProblem, forVisitors, who, standings, openNumbers, arrival, stakes } from './stats.js';
 import { lock, unlock } from './lock.js';
 import { outdated } from './stamp.mjs';
 
@@ -91,3 +91,12 @@ test('league table: points, then head-to-head before goal difference, as the lea
 });
 
 test('file versions are up to date (if not, run: node stamp.mjs)', () => assert.deepEqual(outdated.map(([f]) => f), []));
+
+test('what a result would do to our place', () => {
+  const next = { opponent: 'C', date: '2027-01-17' };
+  const data = { team: { teams: 'A\nB\nC' }, matches: [next], others: [{ home: 'A', us: 1, them: 0, away: 'B' }] };
+  // A has 3 points and +1. Beating C by 2 or more puts us top alone; by 1 we're level with A on everything.
+  assert.deepEqual(stakes(data, next), ['Win by 2 or more: 1st', 'Win by 1: joint 1st', 'Draw: joint 2nd', 'Lose by 1: joint 3rd', 'Lose by 2 or more: 4th']);
+  // Before anyone has played: any win puts us top, and any loss leaves us below the teams still on zero.
+  assert.deepEqual(stakes({ ...data, others: [] }, next), ['Win: 1st', 'Draw: joint 1st', 'Lose: 4th']);
+});

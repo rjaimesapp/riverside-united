@@ -179,6 +179,14 @@ html { scroll-padding-top: 16px; }
 .zh em { font-style: normal; font-weight: 600; color: var(--owes); }
 .in2 { padding-left: 1.5em; }
 .in3 { padding-left: 3em; }
+.scout, .stakes { max-width: 62ch; margin-top: 18px; color: #e3eff3; }
+.scout strong, .stakes strong { color: #fff; }
+.stakes ul { margin: 6px 0 0; padding-left: 20px; list-style: disc; }
+.reminder { display: grid; gap: 14px; }
+.reminder h2 { margin: 0; }
+.countdown { font-size: 1.75rem; font-weight: 700; color: var(--link); }
+.reminder .kit { margin-top: 0; width: 100%; }
+a.open.quiet { background: transparent; color: var(--link); border: 1px solid var(--line); }
 .notice { background: light-dark(#fbe6e0, #47231b); padding: 14px 16px; text-align: center; }
 footer { margin-top: 72px; padding-block: 20px; border-top: 1px solid var(--line); color: var(--soft); }
 footer:empty { padding: 0; border: 0; }

@@ -1,6 +1,6 @@
-import { total, arrival, isPlayed, upcoming, results, newestFirst, record, squad, who, matchProblem, numberProblem, openNumbers, playerInUse, forVisitors, US, leagueTeams, standings } from './stats.js?v=a8d3ebf6';
-import { lock, unlock, toBase64, fromBase64 } from './lock.js?v=a8d3ebf6';
-import { startSigning } from './sign.js?v=a8d3ebf6';
+import { total, arrival, isPlayed, upcoming, results, newestFirst, record, squad, who, matchProblem, numberProblem, openNumbers, playerInUse, forVisitors, US, leagueTeams, standings, stakes } from './stats.js?v=fcda9dfe';
+import { lock, unlock, toBase64, fromBase64 } from './lock.js?v=fcda9dfe';
+import { startSigning } from './sign.js?v=fcda9dfe';
 
 const OWNER = 'rjaimesapp';
 const API = `https://api.github.com/repos/${OWNER}/`;
@@ -135,6 +135,8 @@ const tally = (m, stat) => Object.entries(m.stats ?? {})
   .map(([id, s]) => playerName(id) + (s[stat] > 1 ? ` (${s[stat]})` : ''))
   .join(', ');
 
+const scout = team => data.lastSeason?.find(t => t.team === team)?.scout;
+
 const details = m => [day(m.date), m.time && !isPlayed(m) && `arrive ${arrival(m.time)}`, m.time && `kick-off ${m.time}`, m.location, m.kit && `${m.kit} kit`].filter(Boolean).join(', ');
 
 const matchRow = m => html`<li>
@@ -159,7 +161,10 @@ const VIEWS = {
     return html`
       <div class="band home"><div class="wrap">
         <div>${next
-          ? html`<h1>Next up: ${next.opponent}</h1><p>${details(next)}</p>${next.note && html`<p>${next.note}</p>`}`
+          ? html`<h1>Next up: ${next.opponent}</h1><p>${details(next)}</p>${next.note && html`<p>${next.note}</p>`}
+            ${scout(next.opponent) && html`<p class="scout"><strong>Scouting report:</strong> ${scout(next.opponent)}</p>`}
+            ${leagueTeams(data.team).includes(next.opponent) && html`<div class="stakes"><strong>Where a result would put us in the table</strong> (before the other results that day)
+              <ul>${stakes(data, next).map(line => html`<li>${line}</li>`)}</ul></div>`}`
           : html`<h1>No match scheduled</h1><p>The next match will show here once it’s added.</p>`}
         ${last && html`<p class="last">Last result: Riverside ${last.us}–${last.them} ${last.opponent}</p>`}</div>
         <img src="images/crest.png" alt="">
@@ -209,6 +214,9 @@ const VIEWS = {
         ${data.others.length ? html`<section><h2>Other teams’ matches</h2><ul class="rows">${newestFirst(data.others).reverse().map(g => html`<li>
           <div><strong>${g.home} ${isPlayed(g) ? `${g.us}–${g.them}` : 'v'} ${g.away}</strong><p>${[day(g.date), g.time].filter(Boolean).join(', ')}</p></div>
           ${button('Edit', 'others', { id: g.id, about: `${g.home} against ${g.away}` })}</li>`)}</ul></section>` : ''}
+        ${data.lastSeason && html`<section><h2>Last season (2026)</h2>
+          <p>Laduma played in division 3 and Don’t Care in division 1, so their numbers don’t compare directly with the rest.</p>
+          <ul class="rows">${data.lastSeason.map(t => html`<li><div><strong>${t.team}</strong><p>${t.season}</p><p>Last 5 games: ${t.form}</p>${t.vsUs && html`<p>Against us: ${t.vsUs}</p>`}</div></li>`)}</ul></section>`}
       </div>`;
   },
 
@@ -296,6 +304,30 @@ function render() {
   main.innerHTML = !data && locked ? pinScreen() : html`${notice && html`<p class="notice" role="alert">${notice}</p>`}${data && VIEWS[page]()}`;
   const signForm = main.querySelector('#sign');
   if (signForm) startSigning(signForm, squad(data).filter(p => !p.past));
+  if (data) kitReminder();
+}
+
+// Pops up once per visit until the end of the kit order deadline day.
+function kitReminder() {
+  const end = data.team.kitDeadline && new Date(`${data.team.kitDeadline}T23:59:59`);
+  if (!end || end < new Date() || dialog.open) return;
+  try {
+    if (sessionStorage.getItem('kit-reminder')) return;
+    sessionStorage.setItem('kit-reminder', 'shown');
+  } catch { /* private browsing: show it anyway */ }
+  dialog.innerHTML = html`<div class="reminder"><h2 id="form-title">Order your new kit</h2>
+    <p>Order by <strong>${day(data.team.kitDeadline)}</strong>. ${data.team.newKits}</p>
+    <p class="countdown" role="timer" aria-live="off"></p>${kits}
+    <div class="buttons"><button data-close>OK</button><a class="open quiet" href="payments.html">See how to pay</a></div></div>`;
+  const left = dialog.querySelector('.countdown');
+  const tick = () => {
+    const s = Math.max(0, Math.floor((end - new Date()) / 1000)), two = n => String(n).padStart(2, '0');
+    left.textContent = `${count(Math.floor(s / 86400), 'day')} ${two(Math.floor(s / 3600) % 24)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)} left`;
+  };
+  tick();
+  const timer = setInterval(tick, 1000);
+  dialog.addEventListener('close', () => clearInterval(timer), { once: true });
+  dialog.showModal();
 }
 
 // ---------- Forms ----------
