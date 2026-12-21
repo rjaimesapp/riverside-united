@@ -1,6 +1,6 @@
-import { total, arrival, isPlayed, upcoming, results, newestFirst, record, squad, who, matchProblem, numberProblem, openNumbers, playerInUse, forVisitors, US, leagueTeams, standings, stakes } from './stats.js?v=fcda9dfe';
-import { lock, unlock, toBase64, fromBase64 } from './lock.js?v=fcda9dfe';
-import { startSigning } from './sign.js?v=fcda9dfe';
+import { total, arrival, isPlayed, upcoming, results, newestFirst, record, squad, who, matchProblem, numberProblem, openNumbers, playerInUse, forVisitors, US, leagueTeams, standings, stakes } from './stats.js?v=35f6da79';
+import { lock, unlock, toBase64, fromBase64 } from './lock.js?v=35f6da79';
+import { startSigning } from './sign.js?v=35f6da79';
 
 const OWNER = 'rjaimesapp';
 const API = `https://api.github.com/repos/${OWNER}/`;
@@ -307,13 +307,13 @@ function render() {
   if (data) kitReminder();
 }
 
-// Pops up once per visit until the end of the kit order deadline day.
+// Pops up once a day on each device until the end of the kit order deadline day.
 function kitReminder() {
   const end = data.team.kitDeadline && new Date(`${data.team.kitDeadline}T23:59:59`);
   if (!end || end < new Date() || dialog.open) return;
   try {
-    if (sessionStorage.getItem('kit-reminder')) return;
-    sessionStorage.setItem('kit-reminder', 'shown');
+    if (localStorage.getItem('kit-reminder') === today()) return;
+    localStorage.setItem('kit-reminder', today());
   } catch { /* private browsing: show it anyway */ }
   dialog.innerHTML = html`<div class="reminder"><h2 id="form-title">Order your new kit</h2>
     <p>Order by <strong>${day(data.team.kitDeadline)}</strong>. ${data.team.newKits}</p>
