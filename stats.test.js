@@ -1,7 +1,7 @@
 // Run with: node --test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { total, upcoming, results, record, squad, matchProblem, playerInUse, numberProblem, forVisitors, who, standings, openNumbers } from './stats.js';
+import { total, upcoming, results, record, squad, matchProblem, playerInUse, numberProblem, forVisitors, who, standings, openNumbers, arrival } from './stats.js';
 import { lock, unlock } from './lock.js';
 import { outdated } from './stamp.mjs';
 
@@ -17,6 +17,8 @@ const data = {
   ],
   payments: [{ player: 'a', amount: 33.33 }, { player: 'a', amount: 33.33 }, { player: 'a', amount: 33.34 }, { player: 'b', amount: 120 }],
 };
+
+test('arrive 40 minutes before kick-off', () => assert.deepEqual(['13:10', '16:50', '14:00', '09:05'].map(arrival), ['12:30', '16:10', '13:20', '08:25']));
 
 test('money adds up exactly', () => assert.equal(total([{ amount: 0.1 }, { amount: 0.2 }]), 0.3));
 

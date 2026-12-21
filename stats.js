@@ -3,6 +3,12 @@ const cents = n => Math.round((n || 0) * 100);
 
 export const total = list => list.reduce((t, x) => t + cents(x.amount), 0) / 100;
 
+// Players arrive 40 minutes before kick-off. Times are "HH:MM".
+export const arrival = time => {
+  const [h, m] = time.split(':').map(Number), t = h * 60 + m - 40;
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+};
+
 export const isPlayed = m => Number.isInteger(m.us) && Number.isInteger(m.them);
 
 const byDate = (a, b) => `${a.date} ${a.time ?? ''}`.localeCompare(`${b.date} ${b.time ?? ''}`);

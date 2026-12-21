@@ -1,6 +1,6 @@
-import { total, isPlayed, upcoming, results, newestFirst, record, squad, who, matchProblem, numberProblem, openNumbers, playerInUse, forVisitors, US, leagueTeams, standings } from './stats.js?v=41f156d6';
-import { lock, unlock, toBase64, fromBase64 } from './lock.js?v=41f156d6';
-import { startSigning } from './sign.js?v=41f156d6';
+import { total, arrival, isPlayed, upcoming, results, newestFirst, record, squad, who, matchProblem, numberProblem, openNumbers, playerInUse, forVisitors, US, leagueTeams, standings } from './stats.js?v=a8d3ebf6';
+import { lock, unlock, toBase64, fromBase64 } from './lock.js?v=a8d3ebf6';
+import { startSigning } from './sign.js?v=a8d3ebf6';
 
 const OWNER = 'rjaimesapp';
 const API = `https://api.github.com/repos/${OWNER}/`;
@@ -135,7 +135,7 @@ const tally = (m, stat) => Object.entries(m.stats ?? {})
   .map(([id, s]) => playerName(id) + (s[stat] > 1 ? ` (${s[stat]})` : ''))
   .join(', ');
 
-const details = m => [day(m.date), m.time, m.location, m.kit && `${m.kit} kit`].filter(Boolean).join(', ');
+const details = m => [day(m.date), m.time && !isPlayed(m) && `arrive ${arrival(m.time)}`, m.time && `kick-off ${m.time}`, m.location, m.kit && `${m.kit} kit`].filter(Boolean).join(', ');
 
 const matchRow = m => html`<li>
   <div><strong>${m.opponent}</strong><p>${details(m)}</p>${m.note && html`<p>${m.note}</p>`}
